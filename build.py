@@ -1,4 +1,4 @@
-"""Builds out/xdrive-diagnosis-<version>.zip. python build.py [CFW-x.y.z-usb.zip]: also one USB package with both.
+"""Builds out/xDrive-<version>.zip. python build.py [CFW-x.y.z-usb.zip]: also one USB package with both.
 Needs QNX 6.3 (QNX_HOST/QNX_TARGET, default C:/QNX630). The CFW source is not needed."""
 import hashlib, os, re, subprocess, sys, time, zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -23,7 +23,7 @@ def run(tool,args):
     for _ in range(10): # the cygwin toolchain sometimes fails to fork
         r=subprocess.run(cmd,cwd=root,env=env,capture_output=True,text=True)
         if r.returncode==0: return
-        if not any(k in r.stderr for k in ("fork","heap allocated","died")): break
+        if not any(k in r.stderr for k in ("fork","heap allocated","died","No such file or directory")): break
         time.sleep(0.3)
     raise SystemExit(f"FAILED: {tool} {' '.join(args)[:400]}\n{r.stdout}{r.stderr}")
 version=re.search(r"^version=(\S+)",(root/"plugin.ini").read_text(encoding="utf-8"),re.M).group(1)
@@ -73,7 +73,7 @@ run("ntosh-strip",[renderer])
 for path,kind in ((so,3),(renderer,2)):
     data=path.read_bytes()
     assert data[:6]==b"\x7fELF\x01\x01" and data[16:20]==bytes([kind,0,42,0]),f"{path.name} is not SH4"
-package=out/f"xdrive-diagnosis-{version}.zip"
+package=out/f"xDrive-{version}.zip"
 with zipfile.ZipFile(package,"w",zipfile.ZIP_DEFLATED) as z:
     z.write(so,"plugins/cic-xdrive/xdrive.so")
     info=zipfile.ZipInfo("plugins/cic-xdrive/renderer")

@@ -2,10 +2,61 @@
 #define XD_FULLSCREEN
 #include "module.c"
 #include <assert.h>
-static int left;
+static int left,entered;
+static const unsigned char known_language[]={0,1,0,0,0,2}; /* what CFW sends on every entry */
+static const unsigned char car_parcel[16]={0xa0,0x5c,0x12,0x08}; /* a Parcel of the CIC starts with a pointer */
 void bd_moip_transport(BdTransport *t) { (void)t; }
 static void quiet(void *ctx,const char *s) { (void)ctx; (void)s; }
 static void leave(void *ctx) { (void)ctx; left++; }
+static void enter(void *ctx) { (void)ctx; entered++; }
+static int bytes(void *ctx,const void *parcel,unsigned char *buf,unsigned cap)
+{
+    (void)ctx; assert(cap>=8);
+    if(parcel==known_language) { memcpy(buf,known_language,6); return 6; }
+    memcpy(buf,"\0\0\0\xe7\0\0\0\0",8);
+    return 8;
+}
+static void car(void) { ui_event(NULL,CICFW_MOD_EV_DATA_UPDATE,231,car_parcel); }
+static void wait_ms(long ms) { struct timespec t={ms/1000,ms%1000*1000000}; nanosleep(&t,NULL); }
+/* From the BMW menu straight to the full screen; Back leaves the row; the next entry goes straight again. */
+static void test_entry(void)
+{
+    char row[4][CICFW_ROW_MAX];
+    int again;
+    ui_event(NULL,CICFW_MOD_EV_DATA_UPDATE,238,known_language); /* autostart */
+    car(); wait_ms(250); car();
+    assert(!entered); /* nobody has opened the entry yet */
+    for(again=1;again<=2;again++) {
+        ui_event(NULL,CICFW_MOD_EV_DATA_UPDATE,238,known_language);
+        assert(ui_rows(NULL,row,4)==1 && !strcmp(row[0],"Open xDrive"));
+        car();
+        assert(entered==again-1); /* the CIC is still opening the page */
+        wait_ms(250); car(); car();
+        assert(entered==again && ui_shown);
+        ui_event(NULL,CICFW_MOD_EV_VISIBILITY,0,NULL); /* Back */
+        ui_event(NULL,CICFW_MOD_EV_FOCUS,1,NULL);
+        assert(ui_rows(NULL,row,4)==1);
+        wait_ms(250); car(); ui_rows(NULL,row,4); wait_ms(250); car();
+        assert(entered==again && !ui_shown); /* repaints and data do not bring it back */
+        ui_event(NULL,CICFW_MOD_EV_DATA_UPDATE,238,car_parcel); /* the CIC changes language */
+        ui_rows(NULL,row,4); wait_ms(250); car();
+        assert(entered==again);
+    }
+    ui_choose(NULL,0);
+    assert(entered==3 && ui_shown);
+    ui_event(NULL,CICFW_MOD_EV_VISIBILITY,0,NULL);
+    ui_event(NULL,CICFW_MOD_EV_FOCUS,1,NULL);
+    ui_event(NULL,CICFW_MOD_EV_DATA_UPDATE,238,known_language);
+    ui_rows(NULL,row,4);
+    wait_ms(3100); car();
+    assert(entered==3); /* too late: the user may be elsewhere */
+    ui_failed=1; /* no renderer: the BMW list, no attempts */
+    ui_event(NULL,CICFW_MOD_EV_DATA_UPDATE,238,known_language);
+    assert(ui_rows(NULL,row,4)>1);
+    wait_ms(250); car();
+    assert(entered==3);
+    ui_failed=0;
+}
 static void key(unsigned code)
 {
     CicFwKeyEventV1 k;
@@ -18,7 +69,13 @@ int main(void)
     CicFwHostV1 h={0};
     int i;
     h.log=quiet; h.request_leave_fullscreen=leave;
+    h.enter_fullscreen=enter; h.parcel_bytes=bytes;
+    h.struct_size=sizeof h; h.dir=".";
+    h.capabilities=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
     host=&h;
+    ui_running=1; /* no renderer here */
+    test_entry();
+    busy=0; cic_lang=2;
     initialized=1; ui_shown=1;
     for(i=0;i<20;i++) key(CICFW_KEY_CW);
     assert(ui_focus==LANGUAGE);

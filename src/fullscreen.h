@@ -13,6 +13,24 @@
 static pthread_t ui_thread;
 static pthread_mutex_t ui_lock=PTHREAD_MUTEX_INITIALIZER;
 static int ui_running,ui_stop,ui_shown,ui_failed,ui_focus,ui_page;
+/* The entry goes straight to the full screen. Not while the CIC is still opening the page: with the first
+ * car data after LAUNCH_MS, which comes on the HMI thread. Without data in time the row "Open xDrive" stays. */
+#define LAUNCH_MS 200
+#define LAUNCH_LIMIT_MS 3000
+static int ui_opened=1,ui_launching; /* entered from the BMW menu; waiting to go full screen */
+static long ui_opened_at;
+static long ui_now(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC,&t);
+    return (long)t.tv_sec*1000+t.tv_nsec/1000000;
+}
+/* Right before the first rows of an entry CFW repeats the language it knows, as plain bytes instead of a
+ * Parcel of the CIC (cf_mod_language). That tells an entry from a return or a repaint. */
+static int ui_entry(uint32_t kind,uint32_t id,const void *parcel)
+{
+    return kind==CICFW_MOD_EV_DATA_UPDATE && id==238 && parcel && !memcmp(parcel,"\0\1\0\0\0",5);
+}
 
 static int ui_usable(void)
 {
@@ -141,28 +159,55 @@ static int ui_rows(void *p,char out[][CICFW_ROW_MAX],int max)
 {
     if(!ui_usable()) return rows(p,out,max);
     if(max<1) return 0;
+    pthread_mutex_lock(&ui_lock);
+    if(ui_opened) { ui_opened=0; ui_launching=1; ui_opened_at=ui_now(); }
+    pthread_mutex_unlock(&ui_lock);
     pthread_mutex_lock(&state_lock);
     snprintf(out[0],CICFW_ROW_MAX,"%s",T("Open xDrive","Abrir xDrive","xDrive \xc3\xb6" "ffnen","Ouvrir xDrive","Apri xDrive"));
     pthread_mutex_unlock(&state_lock);
     return 1;
 }
 
-static int ui_choose(void *p,int row)
+static void ui_open(void)
 {
-    if(!ui_usable()) return choose(p,row);
-    if(row) return CICFW_SEL_STAY;
+    int go;
     pthread_mutex_lock(&ui_lock);
+    ui_launching=0;
     if(!ui_running) { ui_stop=0; ui_running=!pthread_create(&ui_thread,NULL,ui_main,NULL); }
     ui_shown=ui_running;
     ui_focus=0;
+    go=ui_running;
     pthread_mutex_unlock(&ui_lock);
-    if(ui_running) host->enter_fullscreen(host->ctx);
+    if(go) host->enter_fullscreen(host->ctx);
+}
+
+static int ui_choose(void *p,int row)
+{
+    if(!ui_usable()) return choose(p,row);
+    if(!row) ui_open();
     return CICFW_SEL_STAY;
 }
 
 static int32_t ui_event(void *self,uint32_t kind,uint32_t id,const void *parcel)
 {
+    int32_t handled;
     if(ui_usable()) {
+        int entry=ui_entry(kind,id,parcel),go=0;
+        long age;
+        pthread_mutex_lock(&ui_lock);
+        if(entry) ui_opened=1;
+        else if(kind==CICFW_MOD_EV_FOCUS) ui_opened=ui_launching=0; /* back from the full screen */
+        else if(kind==CICFW_MOD_EV_DATA_UPDATE && ui_launching) {
+            age=ui_now()-ui_opened_at;
+            go=age>=LAUNCH_MS && age<=LAUNCH_LIMIT_MS && !ui_shown;
+            if(age>LAUNCH_LIMIT_MS) ui_launching=0;
+        }
+        pthread_mutex_unlock(&ui_lock);
+        if(go) {
+            handled=event(self,kind,id,parcel);
+            ui_open();
+            return handled;
+        }
         if(kind==CICFW_MOD_EV_KEY && parcel) { ui_key((const CicFwKeyEventV1 *)parcel); return 1; }
         if(kind==CICFW_MOD_EV_BACK_POLICY) return 0;
         if(kind==CICFW_MOD_EV_VISIBILITY) {
@@ -180,6 +225,7 @@ static void ui_close(void *p)
     ui_stop=1;
     pthread_mutex_unlock(&ui_lock);
     if(ui_running) pthread_join(ui_thread,NULL);
-    ui_running=ui_failed=ui_shown=0;
+    ui_running=ui_failed=ui_shown=ui_launching=0;
+    ui_opened=1;
     stop(p);
 }

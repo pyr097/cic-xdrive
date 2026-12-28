@@ -27,6 +27,7 @@ the original:
 
 **Functions**
 
+- The menu entry opens the full screen directly, without pressing **Open xDrive** first.
 - **German, French and Italian** as well as English and Spanish.
 - New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation page the controller goes straight from **Cancel** to **Confirm clear**. It always starts on Cancel.
@@ -34,6 +35,7 @@ the original:
 **Building**
 
 - The full screen compiles again: a name in the source clashed with one of QNX 6.3.
+- It builds on its own, without the CFW source next to it.
 - Repeated builds are much faster, because the graphics library is compiled only once.
 
 What the app sends to the car, and when, is the same as in the original. This fork has been tested on a PC only, not yet in a car.
@@ -48,17 +50,13 @@ What the app sends to the car, and when, is the same as in the original. This fo
 - **BMW list as a way back**: if the full screen cannot run, the same rows appear as a BMW list.
 - English, Spanish, German, French and Italian, following the CIC language or set by hand.
 
-## Pages
+## Main page
 
-| xDrive | VTG details |
+| xDrive on | xDrive off, a change waiting for the car to stop |
 | --- | --- |
-| ![Main page](docs/images/main.png) | ![Transfer case readings](docs/images/vtg.png) |
-| **DSC faults** | **Clearing** |
-| ![DSC fault codes](docs/images/faults.png) | ![Confirmation before clearing](docs/images/confirm.png) |
-| **VTG details, LMV_01** | **800 x 480 screens** |
-| ![Readings of an LMV_01 transfer case](docs/images/vtg-lmv01.png) | ![Main page on an 800 x 480 CIC](docs/images/main-800.png) |
+| ![Main page with xDrive on](docs/images/main.png) | ![Main page with xDrive off](docs/images/disabled.png) |
 
-*Pictures rendered on a PC from the code of the app, with sample values.*
+*All pictures are rendered on a PC from the code of the app, with sample values.*
 
 | Row | What it does |
 | --- | --- |
@@ -89,6 +87,12 @@ After a verified change the plugin waits two seconds, reads the DSC fault list a
 
 ## DSC fault codes
 
+| Fault list | Clearing |
+| --- | --- |
+| ![DSC fault codes with their status](docs/images/faults.png) | ![Confirmation before clearing](docs/images/confirm.png) |
+| **While the car is moving** | **After clearing** |
+| ![Clearing not possible while moving](docs/images/faults-moving.png) | ![Clear verified, no faults left](docs/images/faults-cleared.png) |
+
 **Clear DSC faults removes the entire fault memory of the DSC.** The clear that follows an xDrive change is automatic. This page offers the same operation by hand, with a confirmation step. Park the vehicle and keep the ignition on.
 
 1. Open **Faults** and review the codes. Use **Next page** for lists longer than 12 entries.
@@ -97,6 +101,14 @@ After a verified change the plugin waits two seconds, reads the DSC fault list a
 4. The page shows the result of the follow-up read. If verification is unavailable, choose **Refresh** to read the DSC again.
 
 ## VTG details
+
+| VGSG90 | VGSG90, end of the list |
+| --- | --- |
+| ![Readings of a VGSG90 transfer case](docs/images/vtg.png) | ![Supply voltage and faults](docs/images/vtg-end.png) |
+| **LMV_84 (E84)** | **LMV_01** |
+| ![Readings of an LMV_84 transfer case](docs/images/vtg-e84.png) | ![Readings of an LMV_01 transfer case](docs/images/vtg-lmv01.png) |
+
+Turn the controller to move through the cards.
 
 Select **Refresh** to request a new reading or **Back** to return. Each scheduled scan also updates the page while it is open.
 
@@ -119,12 +131,20 @@ A dash means no usable measurement was returned. The overview and VTG fault coun
 | Italian | German |
 | --- | --- |
 | ![Main page in Italian](docs/images/language-italian.png) | ![Transfer case readings in German](docs/images/language-german.png) |
+| **French** | **Spanish** |
+| ![Fault list in French](docs/images/language-french.png) | ![Main page in Spanish](docs/images/language-spanish.png) |
 
 With **Language** on **Auto** the app follows the CIC, and uses English when the CIC is in a language it does not have. The choice is
 remembered, also after updating the app. It is separate from the language of CFW and of the other apps.
 
 On the full screen accented letters are written without the accent, because the fonts on the CIC do not include them. The BMW list
 does show them.
+
+## Screen sizes
+
+| 800 x 480, main page | 800 x 480, VTG details |
+| --- | --- |
+| ![Main page on an 800 x 480 CIC](docs/images/main-800.png) | ![Transfer case readings on an 800 x 480 CIC](docs/images/vtg-800.png) |
 
 ## Installation
 
@@ -158,7 +178,9 @@ The settings are in the data folder of the app: `request.cfg` for the startup re
 | Press a button, open a page, change a setting | Press |
 | Go back a page, cancel a clearing, or leave | Back |
 
-After leaving with Back, the entry shows one row, **Open xDrive**. Press it to open the full screen again.
+**Vehicle information > xDrive** opens the full screen by itself within about a second. After leaving with Back, the page shows one
+row, **Open xDrive**: press it to return, or go Back once more to the BMW menu. The same row stays if the CIC sends no car data, for
+example with the ignition off.
 
 ## How it works
 
@@ -178,21 +200,20 @@ Use **CFW log export** to collect the request and response data, DSC fault codes
 
 ## Building
 
-Requirements: Windows with Python 3.10+ and QNX Momentics 6.3 for SH4 (`QNX_HOST`/`QNX_TARGET`, default `C:/QNX630`). The CFW folder
-has to be next to this one, as `cic-plugin-framework` or `cic-plugin-framework-main`, and already built with its `tools/build.py`.
+Requirements: Windows with Python 3.10+ and QNX Momentics 6.3 for SH4 (`QNX_HOST`/`QNX_TARGET`, default `C:/QNX630`). The CFW
+source is not needed. The first build downloads LVGL and compiles it; later builds reuse it.
 
 ```powershell
 python build.py
 ```
 
-It writes `out/xdrive-diagnosis-<version>.zip`. With the USB ZIP of CFW as argument it also writes one package with both:
+It writes `out/xDrive-<version>.zip`. With the USB ZIP of CFW as argument it also writes one package with both:
 
 ```powershell
-python build.py ../cic-plugin-framework-main/out/CFW-0.12.0-usb.zip
+python build.py CFW-0.12.0-usb.zip
 ```
 
-The tests need a PC GCC with pthreads, such as MinGW. The screens are tested too if `python tools/build_lvgl.py --host` has run in
-the CFW folder.
+The tests need a PC GCC with pthreads, such as MinGW:
 
 ```powershell
 python tests/run.py

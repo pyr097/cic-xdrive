@@ -57,6 +57,7 @@ int main(int argc,char **argv)
             shot("language",XD_MAIN,LANGUAGE);
             current.lmv=0; check_off=automatic=save_error=1; speed=42;
             shot("waiting",XD_MAIN,2);
+            save_error=0; shot("disabled",XD_MAIN,2);
             check_off=automatic=save_error=0; speed=0;
             current.fault_count=14;
             for(i=0;i<14;i++) { current.faults[i].code=0x5dc0+i*3; current.faults[i].status=i%3?0x24:0x28; }
@@ -65,12 +66,13 @@ int main(int argc,char **argv)
             shot("faults-end",XD_FAULT,16);
             busy=1; shot("faults-busy",XD_FAULT,1); busy=0;
             speed=20; shot("faults-moving",XD_FAULT,2); speed=0;
-            for(i=CLEAR_WORKING;i<=CLEAR_NO_REPORT;i++) { result=i; shot("faults-result",XD_FAULT,2); }
+            for(i=CLEAR_WORKING;i<=CLEAR_NO_REPORT;i++) { result=i; if(i==CLEAR_DONE) current.fault_count=0; shot(i==CLEAR_DONE?"faults-cleared":"faults-result",XD_FAULT,1); current.fault_count=14; }
             result=CLEAR_NONE;
             confirm_clear=1; shot("confirm",XD_CONFIRM,0); confirm_clear=fault_page=0;
             details=1;
             vtg(0x950); shot("vtg",XD_VTG,1); shot("vtg-end",XD_VTG,18);
             for(i=0;i<8;i++) { current.clutch=i*16+i; shot("vtg-clutch",XD_VTG,2); }
+            current.clutch=2; vtg(0x1230); shot("vtg-e84",XD_VTG,1);
             current.vtg.stored=2; current.vtg.faults=2; current.vtg.codes[0].code=0x55c4; current.vtg.codes[1].code=0x55c5;
             vtg(0xf1480); shot("vtg-f",XD_VTG,2); shot("vtg-f-end",XD_VTG,20);
             memset(&current.vtg,0,sizeof current.vtg);
