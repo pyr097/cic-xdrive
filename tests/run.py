@@ -1,10 +1,9 @@
 """Desktop tests. python tests/run.py [folder]: also saves the screens there as PPM."""
 from pathlib import Path
 import os, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 root = Path(__file__).resolve().parent.parent
-cfw = next((d for d in (root.parent/"cic-plugin-framework", root.parent/"cic-plugin-framework-main") if d.is_dir()), None)
-if not cfw: raise SystemExit("Put the cic-plugin-framework folder next to this one")
-fw = cfw/"include"
+fw = root/"third_party"/"cfw"
 bd = root/"third_party"/"bmw-diagnostics"
 src = root/"src"
 tests = root/"tests"
@@ -18,34 +17,37 @@ CASES = [
 ]
 if os.name != "nt":
     CASES.append(("test_fullscreen.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]))
-# The screens need the PC graphics library of CFW: python tools/build_lvgl.py --host in its folder.
-windows = os.name == "nt"
-lib = cfw/"out/sdk/lib"/("windows" if windows else "linux")
-lvgl = lib/("libcicfw-lvgl8.dll.a" if windows else "libcicfw-lvgl8.so.1")
-if lvgl.is_file():
-    CASES.append(("test_screens.c", [src, fw, bd], [bd/"proto.c", "screens"], ["-pthread"]))
-else:
-    print("screens not tested: run tools/build_lvgl.py --host in the CFW folder first")
-env = os.environ.copy()
-env["PATH"] = str(lib)+os.pathsep+env.get("PATH", "")
-env["LD_LIBRARY_PATH"] = str(lib)
+CASES.append(("test_screens.c", [src, fw, bd], [bd/"proto.c", "screens"], ["-pthread"]))
+# LVGL for the screens, compiled for the PC only once.
+sys.path.insert(0, str(root/"tools"))
+from fetch_lvgl import prepare
+dep, sources = prepare()
+lv = ["-std=gnu99", "-O1", "-DLV_CONF_INCLUDE_SIMPLE", f"-I{fw}", f"-I{dep}"]
+lvgl = root/"out"/"lvgl-pc.a"
+if not lvgl.is_file():
+    print("compiling LVGL for the PC", flush=True)
+    folder = root/"out"/"lvgl-pc"
+    folder.mkdir(parents=True, exist_ok=True)
+    objects = [folder/f"{i}.o" for i in range(len(sources))]
+    with ThreadPoolExecutor(os.cpu_count() or 4) as pool:
+        list(pool.map(lambda x: subprocess.run(["gcc", *lv, "-w", "-c", str(x[0]), "-o", str(x[1])], check=True), zip(sources, objects)))
+    subprocess.run(["ar", "rcs", "../lvgl-pc.tmp", *[o.name for o in objects]], cwd=folder, check=True)
+    (root/"out"/"lvgl-pc.tmp").replace(lvgl)
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/"test.exe"
     for name, incs, extra, flags in CASES:
         args = []
         if "screens" in extra:
             extra = [e for e in extra if e != "screens"]
-            sdk = cfw/"out/sdk/include"
             obj = Path(tmp)/"draw.o"
-            subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", "-DLV_CONF_INCLUDE_SIMPLE", f"-I{sdk}", f"-I{sdk/'lvgl'}",
-                            f"-I{src}", "-c", str(tests/"screen_draw.c"), "-o", str(obj)], check=True)
+            subprocess.run(["gcc", *lv, "-Wall", "-Wextra", "-Werror", f"-I{src}", "-c", str(tests/"screen_draw.c"), "-o", str(obj)], check=True)
             extra += [obj, lvgl]
-            flags = [*flags, *([] if windows else ["-lm"])]
+            flags = [*flags, "-lm"]
             if len(sys.argv) > 1:
                 Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)
                 args = [str(Path(sys.argv[1]).resolve())]
         cmd = ["gcc", "-Wall", "-Wextra", "-Werror", *[f"-I{i}" for i in incs],
                tests/name, *extra, *flags, "-o", exe]
         subprocess.run([str(c) for c in cmd], check=True)
-        subprocess.run([str(exe), *args], cwd=tmp, check=True, env=env)
+        subprocess.run([str(exe), *args], cwd=tmp, check=True)
     print("all tests passed")
