@@ -225,5 +225,5 @@ See [NOTICE.md](NOTICE.md) for the required attribution and third-party terms. T
 - Original project: [cic-xdrive](https://github.com/josemalm32/cic-xdrive) by
   [josemalm32](https://github.com/josemalm32).
 - It uses parts of [BMW Diagnostics](https://github.com/josemalm32/cic-bmw-diagnostics), also by josemalm32.
-- The app runs on [CFW](https://github.com/josemalm32/cic-plugin-framework), also by josemalm32.
+- The app runs on [CFW](https://github.com/pyr097/cic-plugin-framework), also by josemalm32.
 - Graphics use [LVGL](https://lvgl.io) and its Montserrat font.
