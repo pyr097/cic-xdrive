@@ -1,0 +1,81 @@
+/* Draws the real rows of the module, with sample data, on every page and in every language at 1280 and
+ * 800 px. Fails if a text is cut off. With a folder as argument it saves the screens there. */
+#include "module.c"
+#include "look.h"
+#include "screen_draw.h"
+#include <assert.h>
+void bd_moip_transport(BdTransport *t) { (void)t; }
+static void quiet(void *ctx,const char *s) { (void)ctx; (void)s; }
+static const char *folder;
+static int bad,wide;
+static void shot(const char *name,int page,int focus)
+{
+    static char text[XD_ROWS][CICFW_ROW_MAX];
+    char path[600];
+    XdMsg m;
+    int i,n=rows(NULL,text,XD_ROWS);
+    memset(&m,0,sizeof m);
+    m.kind=XD_TITLE; m.page=page;
+    snprintf(m.text,sizeof m.text,"%s",page_title(page));
+    draw_message(&m);
+    for(i=0;i<n;i++) {
+        size_t len=strlen(text[i]);
+        if(len>=CICFW_ROW_MAX-1) { printf("FAIL too long for a row: %s\n",text[i]); bad=1; }
+        memset(&m,0,sizeof m);
+        m.kind=XD_ROW; m.index=i; m.count=n; m.focus=focus; m.page=page; m.style=row_style(page,i);
+        snprintf(m.text,sizeof m.text,"%s",text[i]);
+        draw_message(&m);
+    }
+    snprintf(path,sizeof path,"%s/%s-%d-%u.ppm",folder?folder:"",name,wide,lang_choice);
+    bad|=draw_now(folder?path:NULL);
+}
+static void vtg(unsigned long id)
+{
+    static const double sample[FIELD_COUNT]={2.4,112.5,61,18,74,12,250,245,88.4,1840,14.2,14.1,32,1,3,0,0,0,1,1};
+    int i;
+    current.transfer_id=id;
+    for(i=0;i<FIELD_COUNT;i++) put_value(&current.vtg,i,sample[i]);
+}
+int main(int argc,char **argv)
+{
+    static CicFwHostV1 h;
+    int size,i;
+    h.log=quiet;
+    host=&h;
+    if(argc>1) folder=argv[1];
+    initialized=1;
+    for(size=0;size<2;size++) {
+        wide=size?800:1280;
+        draw_size(wide);
+        for(lang_choice=LANG_AUTO;lang_choice<LANGS;lang_choice++) {
+            memset(&current,0,sizeof current);
+            speed=0; speed_time=time(NULL);
+            busy=details=fault_page=confirm_clear=check_off=0;
+            result=CLEAR_NONE;
+            current.dsc_id=0xbca; current.lmv=1; current.fault_count=0; current.vtg.faults=0; current.clutch=2;
+            shot("main",XD_MAIN,2);
+            shot("language",XD_MAIN,LANGUAGE);
+            current.lmv=0; check_off=automatic=save_error=1; speed=42;
+            shot("waiting",XD_MAIN,2);
+            check_off=automatic=save_error=0; speed=0;
+            current.fault_count=14;
+            for(i=0;i<14;i++) { current.faults[i].code=0x5dc0+i*3; current.faults[i].status=i%3?0x24:0x28; }
+            fault_page=1;
+            shot("faults",XD_FAULT,1);
+            shot("faults-end",XD_FAULT,16);
+            busy=1; shot("faults-busy",XD_FAULT,1); busy=0;
+            speed=20; shot("faults-moving",XD_FAULT,2); speed=0;
+            for(i=CLEAR_WORKING;i<=CLEAR_NO_REPORT;i++) { result=i; shot("faults-result",XD_FAULT,2); }
+            result=CLEAR_NONE;
+            confirm_clear=1; shot("confirm",XD_CONFIRM,0); confirm_clear=fault_page=0;
+            details=1;
+            vtg(0x950); shot("vtg",XD_VTG,1); shot("vtg-end",XD_VTG,18);
+            for(i=0;i<8;i++) { current.clutch=i*16+i; shot("vtg-clutch",XD_VTG,2); }
+            current.vtg.stored=2; current.vtg.faults=2; current.vtg.codes[0].code=0x55c4; current.vtg.codes[1].code=0x55c5;
+            vtg(0xf1480); shot("vtg-f",XD_VTG,2); shot("vtg-f-end",XD_VTG,20);
+            memset(&current.vtg,0,sizeof current.vtg);
+            current.vtg.faults=-1; busy=1; shot("vtg-empty",XD_VTG,2);
+        }
+    }
+    return bad;
+}

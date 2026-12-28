@@ -1,57 +1,80 @@
-<div align="center">
+# BMW CIC xDrive
 
-# CIC xDrive
+**Switch xDrive off and on, watch the transfer case and clear DSC faults on the original BMW CIC HIGH screen**, driven with the
+iDrive controller. No cable, no laptop, no adapter.
 
-**Switch xDrive off and on, watch the transfer case and clear DSC faults from the original BMW iDrive menu**
+Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BMW E and F series cars with CIC HIGH.
 
-BMW CIC HIGH &nbsp; · &nbsp; E & F series &nbsp; · &nbsp; QNX SH4
+![xDrive main page](docs/images/main.png)
 
-[**Download v0.8.2**](https://github.com/josemalm32/cic-xdrive/releases/download/v0.8.2/xdrive-diagnosis-0.8.2.zip) &nbsp; · &nbsp; [Install](#installation) &nbsp; · &nbsp; [Controls](#using-idrive) &nbsp; · &nbsp; [Build](#building-from-source)
+> **Changing the state of a safety controller can have consequences for the vehicle.** The xDrive write and the automatic fault
+> clear have not yet been confirmed on a car. You use this plugin at your own risk, and nothing here has been validated by BMW.
 
-</div>
+## What's new:
 
-Open **Vehicle Information → xDrive** to disable or enable xDrive for the current ignition cycle, follow the transfer case clutch and see how many faults the DSC reports. Turn the iDrive controller to move through the list and press it to select a row. The plugin uses the CIC diagnostic service and runs its queries in the background.
+This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.9.0. Compared with
+the original:
 
-## Inside iDrive
+**Look**
 
-The screen follows the CIC language. Spanish uses the labels below and other CIC languages use English.
+- The full screen has the design of the [Live Monitor](https://github.com/pyr097/cic-live-monitor) and
+  [CFW](https://github.com/pyr097/cic-plugin-framework) forks: the same colours, rows, buttons and value cards.
+- Values are lined up on the right. Back, Refresh and the clear button are across the top.
+- The clear button is red only when clearing is possible, and dimmed when it is not.
+- **VTG details** shows three rows of cards at once, each with its unit in the corner.
+- Long names use a second line or smaller letters instead of being cut off, also on 800 x 480 screens.
+- **Disable at startup** reads on or off, like the settings of the other apps, instead of a tick box.
 
-```text
-Información del vehículo › xDrive
-┌──────────────────────────────────────────┐
-│ xDrive: Desactivado                      │
-│ Velocidad: 0                             │
-│ Activar xDrive                           │
-│ [x] Desactivar al arrancar               │
-│ Averías: 0                               │
-│ Datos VTG                                │
-└──────────────────────────────────────────┘
-```
+**Functions**
 
-```text
-Vehicle Information › xDrive
-┌──────────────────────────────────────────┐
-│ xDrive: Disabled                         │
-│ Speed: 0                                 │
-│ Enable xDrive                            │
-│ [x] Disable at startup                   │
-│ Faults: 0                                │
-│ VTG details                              │
-└──────────────────────────────────────────┘
-```
+- **German, French and Italian** as well as English and Spanish.
+- New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
+- On the confirmation page the controller goes straight from **Cancel** to **Confirm clear**. It always starts on Cancel.
 
-The plugin reads the controllers once at start. It keeps scanning every 60 seconds only while xDrive is disabled, a disable was pressed or **Disable at startup** is marked, so there is no monitoring switch. The first row shows **Enabled** or **Disabled** from the controller, or the clutch state on VGSG70 and VGSG90 before any write. Speed comes from the CIC, and a dash replaces a missing or expired sample. **Faults** counts the codes reported by the DSC. A line **Waiting for zero speed** appears while a change is pending and the car is moving.
+**Building**
 
-## Using iDrive
+- The full screen compiles again: a name in the source clashed with one of QNX 6.3.
+- Repeated builds are much faster, because the graphics library is compiled only once.
 
-| Spanish | English | Action |
-| --- | --- | --- |
-| Desactivar xDrive / Activar xDrive | Disable xDrive / Enable xDrive | One button. It shows the action that applies now, writes it at zero speed and verifies it. While a disable is active the plugin repeats it every minute until you press Enable. |
-| Desactivar al arrancar | Disable at startup | Save the preference so every module start disables xDrive and begins right away. |
-| Averías | Faults | Read the DSC fault list and open the manual service controls. |
-| Datos VTG | VTG details | Open a dedicated transfer case page and request a full snapshot. |
+What the app sends to the car, and when, is the same as in the original. This fork has been tested on a PC only, not yet in a car.
 
-Only ignition on (KL15) is needed. The engine can stay off. A missing, expired or nonzero speed sample, or an active speed lock, defers every write.
+## Highlights
+
+- **xDrive off and on** for the current ignition cycle, only at zero speed, and read back or confirmed by the controller.
+- **Disable at startup** applies it again on every start.
+- **Live torque** of the transfer case, requested and actual, also while driving.
+- **Transfer case readings**: clutch, actuator, temperatures, loads and supply voltages, as far as the unit gives them.
+- **DSC fault codes**, and clearing them after a confirmation.
+- **BMW list as a way back**: if the full screen cannot run, the same rows appear as a BMW list.
+- English, Spanish, German, French and Italian, following the CIC language or set by hand.
+
+## Pages
+
+| xDrive | VTG details |
+| --- | --- |
+| ![Main page](docs/images/main.png) | ![Transfer case readings](docs/images/vtg.png) |
+| **DSC faults** | **Clearing** |
+| ![DSC fault codes](docs/images/faults.png) | ![Confirmation before clearing](docs/images/confirm.png) |
+| **VTG details, LMV_01** | **800 x 480 screens** |
+| ![Readings of an LMV_01 transfer case](docs/images/vtg-lmv01.png) | ![Main page on an 800 x 480 CIC](docs/images/main-800.png) |
+
+*Pictures rendered on a PC from the code of the app, with sample values.*
+
+| Row | What it does |
+| --- | --- |
+| **xDrive** | **Enabled** or **Disabled** as the controller reports it. On VGSG70 and VGSG90 it is the clutch state until the first change. |
+| **Speed** | From the CIC. A dash replaces a missing or expired sample. |
+| **Disable xDrive** / **Enable xDrive** | One button with the action that applies now. It is written at zero speed and verified. While a disable is active the app repeats it every minute until you press Enable. |
+| **Disable at startup** | Every start disables xDrive, beginning right away when it is switched on. |
+| **Faults** | Number of codes in the DSC. Opens the fault list and the clearing. |
+| **VTG details** | Opens the transfer case page and requests a full reading. |
+| **Language** | Auto, English, Español, Deutsch, Français, Italiano. Each press goes to the next one. |
+
+**Waiting for zero speed** appears below while a change is pending and the car is moving.
+
+The controllers are read once at start. The app keeps scanning every 60 seconds only while xDrive is disabled, a disable was
+pressed or **Disable at startup** is on. Only ignition on (KL15) is needed; the engine can stay off. A missing, expired or nonzero
+speed sample, or an active speed lock, defers every write.
 
 ## Disabling xDrive
 
@@ -62,9 +85,9 @@ The change lasts for the current ignition cycle only. The controller drops it wh
 | F | DSC `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850` | UDS `2E DB E1 00` off, `01` on (`LMV_FUNKTION`) | Read back `22 DB E1` |
 | E | DXC `0BC1` · `0BC5` · `0BC8` · `0BC9` · `0BCA` with a transfer case | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
 
-After a verified change the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line. Check the CFW log for rejected or unverified writes. On E-series cars the plugin remembers the confirmed state for the session, because the controller has no read job for it.
+After a verified change the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line for the change itself. Check the CFW log for rejected or unverified writes. On E-series cars the plugin remembers the confirmed state for the session, because the controller has no read job for it.
 
-## DSC fault memory
+## DSC fault codes
 
 **Clear DSC faults removes the entire fault memory of the DSC.** The clear that follows an xDrive change is automatic. This page offers the same operation by hand, with a confirmation step. Park the vehicle and keep the ignition on.
 
@@ -75,7 +98,7 @@ After a verified change the plugin waits two seconds, reads the DSC fault list a
 
 ## VTG details
 
-Select **Refresh** to request a new snapshot or **Back** to return to the overview. Each scheduled scan also updates the detail page while it is open.
+Select **Refresh** to request a new reading or **Back** to return. Each scheduled scan also updates the page while it is open.
 
 | Reading | VGSG70 and VGSG90 | LMV_84 (E84) | LMV_01 |
 | --- | --- | --- | --- |
@@ -91,16 +114,28 @@ While this page is open the torque is read again every few seconds, also while d
 
 A dash means no usable measurement was returned. The overview and VTG fault counts refer to separate control units.
 
+## Languages
+
+| Italian | German |
+| --- | --- |
+| ![Main page in Italian](docs/images/language-italian.png) | ![Transfer case readings in German](docs/images/language-german.png) |
+
+With **Language** on **Auto** the app follows the CIC, and uses English when the CIC is in a language it does not have. The choice is
+remembered, also after updating the app. It is separate from the language of CFW and of the other apps.
+
+On the full screen accented letters are written without the accent, because the fonts on the CIC do not include them. The BMW list
+does show them.
+
 ## Installation
 
-**Everything in one package:** extract [CFW-0.12.0-xDrive-0.8.2-usb.zip](https://github.com/josemalm32/cic-xdrive/releases/download/v0.8.2/CFW-0.12.0-xDrive-0.8.2-usb.zip) at the root of an empty FAT32 USB drive and insert it with the CIC already running. It installs or updates CFW and xDrive and restarts the CIC by itself. `REMOTE_HMI` must be active.
+Needs [CFW](https://github.com/pyr097/cic-plugin-framework) 0.12.0 or later and `REMOTE_HMI` active.
 
-**xDrive alone:**
-
-1. Install the [CIC Plugin Framework](https://github.com/josemalm32/cic-plugin-framework) with background HMI subscriptions (0.8.12). Enable `REMOTE_HMI` on the CIC.
-2. Download the [SH4 plugin ZIP](https://github.com/josemalm32/cic-xdrive/releases/download/v0.8.2/xdrive-diagnosis-0.8.2.zip) and extract it **inside the plugins folder** on a FAT32 USB drive.
-3. Insert the drive and open **Settings → CFW → Install and manage apps**. Select **xDrive** and install or update it.
-4. Restart the CIC to refresh the BMW menu entry. Open **Vehicle Information → xDrive**. The first read starts on its own.
+1. Install CFW first, if the car does not have it yet: follow the steps of
+   [CFW](https://github.com/pyr097/cic-plugin-framework).
+2. [Build](#building) the ZIP of this app, extract it to the root of a FAT32 USB stick and insert it with the CIC running.
+3. Open **Settings > CFW > Install and manage apps** and install or update **xDrive**. It replaces the original xDrive, because
+   both use the same app id. **Disable at startup** keeps its setting.
+4. Restart the CIC, then open **Vehicle information > xDrive**. The first read starts on its own.
 
 ```text
 USB/
@@ -108,13 +143,27 @@ USB/
     └── cic-xdrive/
         ├── plugin.ini
         ├── xdrive.so
+        ├── renderer
         ├── LICENSE.md
         └── NOTICE.md
 ```
 
-CFW stores the startup request in `request.cfg` under the plugin data directory. Updating the plugin keeps this setting.
+The settings are in the data folder of the app: `request.cfg` for the startup request and `language.cfg` for the language.
 
-## Reading the diagnostics
+## iDrive controls
+
+| Action | Control |
+| --- | --- |
+| Move through the rows, buttons and cards | Turn, or move up or down |
+| Press a button, open a page, change a setting | Press |
+| Go back a page, cancel a clearing, or leave | Back |
+
+After leaving with Back, the entry shows one row, **Open xDrive**. Press it to open the full screen again.
+
+## How it works
+
+The module `xdrive.so` runs inside the BMW interface and holds all the logic. It talks to the car from a background thread, through
+the diagnosis service of the CIC. The program `renderer` runs in a process of its own and only draws the rows it receives.
 
 The worker identifies the DSC and transfer case before choosing a decoder. The controller identifier determines which reading appears on screen.
 
@@ -125,38 +174,56 @@ The worker identifies the DSC and transfer case before choosing a decoder. The c
 
 For example, the VGSG response byte `0x02` produces **Ready** and **No fault** on the detail page. The low nibble describes readiness and the high nibble describes the clutch fault. The DSC fault count comes from a separate request.
 
-Use **CFW log export** to collect the request and response data, DSC fault codes and the first three samples of each HMI signal. The module subscribes to speed, parking brake and speed lock. The [CFW subscription guide](https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/develop/hmi-data.md) describes how background delivery works.
+Use **CFW log export** to collect the request and response data, DSC fault codes and the first three samples of each HMI signal. The module subscribes to speed, parking brake and speed lock. The [CFW subscription guide](https://github.com/pyr097/cic-plugin-framework/blob/main/docs/develop/hmi-data.md) describes how background delivery works.
 
-## Building from source
+## Building
 
-Use Windows with Python 3, MinGW GCC with pthreads and QNX Momentics 6.3 for SH4. Keep these two repositories side by side.
+Requirements: Windows with Python 3.10+ and QNX Momentics 6.3 for SH4 (`QNX_HOST`/`QNX_TARGET`, default `C:/QNX630`). The CFW folder
+has to be next to this one, as `cic-plugin-framework` or `cic-plugin-framework-main`, and already built with its `tools/build.py`.
 
 ```powershell
-git clone https://github.com/josemalm32/cic-plugin-framework.git
-git clone https://github.com/josemalm32/cic-xdrive.git
-Set-Location cic-xdrive
-python tests/run.py
 python build.py
 ```
 
-Set `QNX_HOST` and `QNX_TARGET` for a custom SDK location. The default installation is `C:/QNX630`. The build checks the ELF architecture and writes `out/xdrive-diagnosis-0.8.2.zip`. With a CFW USB ZIP as argument it also writes a single package with both: `python build.py ../cic-plugin-framework/out/CFW-0.12.0-usb.zip`.
+It writes `out/xdrive-diagnosis-<version>.zip`. With the USB ZIP of CFW as argument it also writes one package with both:
+
+```powershell
+python build.py ../cic-plugin-framework-main/out/CFW-0.12.0-usb.zip
+```
+
+The tests need a PC GCC with pthreads, such as MinGW. The screens are tested too if `python tools/build_lvgl.py --host` has run in
+the CFW folder.
+
+```powershell
+python tests/run.py
+```
 
 | Source | Responsibility |
 | --- | --- |
-| [src/module.c](src/module.c) | HMI events, background worker, 60 second scan and preferences |
-| [src/screen.h](src/screen.h) | English and Spanish iDrive pages |
+| [src/module.c](src/module.c) | HMI events, background worker, 60 second scan and settings |
+| [src/screen.h](src/screen.h) | The rows of every page, in all languages |
+| [src/lang.h](src/lang.h) | Choice of the language |
+| [src/fullscreen.h](src/fullscreen.h), [src/look.h](src/look.h) | Full screen: controller, messages to the renderer, titles and row styles |
+| [src/renderer.c](src/renderer.c) | Draws the full screen |
 | [src/vtg.h](src/vtg.h) | Transfer case measurement decoding and unit conversions |
 | [src/service.h](src/service.h) | xDrive on/off writes, automatic and manual DSC fault clearing |
 | [src/scan.h](src/scan.h) | Controller identification, clutch decoding and fault retrieval |
 | [plugin.ini](plugin.ini) | CFW menu registration and module startup |
-| [tests/run.py](tests/run.py) | Desktop tests for the simulator, diagnostic parser and native screen |
-| [LICENSE.md](LICENSE.md) | PolyForm Noncommercial License 1.0.0 |
-| [NOTICE.md](NOTICE.md) | Component credits and licensing |
+| [tests/run.py](tests/run.py) | Desktop tests: diagnosis, settings, controller and every screen in every language |
 
 ## License
 
-The original software is available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, modify and share it for noncommercial purposes under those terms. For commercial use, including sales, paid installations and bundling with a paid product or service, contact [josemalm32](https://github.com/josemalm32) for a separate license.
+The original software is available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+You may use, modify and share it for noncommercial purposes under those terms.
+For commercial use, including sales, paid installations and bundling with a paid product
+or service, contact [josemalm32](https://github.com/josemalm32) for a separate license.
 
-See [NOTICE.md](NOTICE.md) for the required attribution and third-party terms.
+See [NOTICE.md](NOTICE.md) for the required attribution and third-party terms. This fork is distributed under the same license.
 
-Changing a safety controller's state can have consequences for the vehicle. The xDrive write and the automatic fault clear have not yet been confirmed on a car. You use this plugin at your own risk, and nothing here has been validated by BMW.
+## Credits
+
+- Original project: [cic-xdrive](https://github.com/josemalm32/cic-xdrive) by
+  [josemalm32](https://github.com/josemalm32).
+- It uses parts of [BMW Diagnostics](https://github.com/josemalm32/cic-bmw-diagnostics), also by josemalm32.
+- The app runs on [CFW](https://github.com/josemalm32/cic-plugin-framework), also by josemalm32.
+- Graphics use [LVGL](https://lvgl.io) and its Montserrat font.

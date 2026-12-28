@@ -86,6 +86,9 @@ int main(void)
     void *self;
     char list[32][CICFW_ROW_MAX];
     struct timespec pause={4,0};
+    cic_lang=4;
+    h.data_dir="xd-data";
+    h.struct_size=sizeof h;
     h.abi_major=CICFW_MODULE_ABI_MAJOR;
     h.log=capture;
     h.parcel_bytes=sample;
@@ -107,6 +110,16 @@ int main(void)
     assert(!has("Torque live"));
     event(NULL,CICFW_MOD_EV_VISIBILITY,1,NULL);
     assert(wait_for("Torque live",60));
+    choose(NULL,0);
+    choose(NULL,LANGUAGE);
+    stop(self); /* a change is saved even when leaving at once */
+    assert(load_language()==LANG_EN);
+    assert(!start(&h,&self));
+    forget();
+    assert(wait_for("ECU=29 req=1802FFFF",0));
+    pthread_mutex_lock(&state_lock);
+    assert(lang_choice==LANG_EN);
+    pthread_mutex_unlock(&state_lock);
     stop(self);
     return 0;
 }

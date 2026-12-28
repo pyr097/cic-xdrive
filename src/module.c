@@ -1,6 +1,8 @@
 #include "cicfw/module.h"
 #include "scan.h"
 #include "service.h"
+#include "uiwire.h"
+#include "lang.h"
 #include <pthread.h>
 #include <time.h>
 #include <errno.h>
@@ -8,46 +10,60 @@
 #include <sys/stat.h>
 
 static const CicFwHostV1 *host;
-static pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
+/* Not "lock": QNX has a function of that name in unistd.h. */
+static pthread_mutex_t state_lock=PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake=PTHREAD_COND_INITIALIZER;
 static pthread_t thread;
 static int initialized,closing,busy,monitoring,automatic,dirty,save_error;
-static char preference[512];
+static char preference[512],language_file[512];
 static int fault_page,confirm_clear,clear_job,check_off,check_on;
 static int fault_offset,waiting_for_zero;
 static enum ClearResult result;
 static int e_state=-1;
-enum { TOGGLE=2, AUTO, FAULTS, VTG };
+enum { TOGGLE=2, AUTO, FAULTS, VTG, LANGUAGE };
+enum { SAVE_AUTO=1, SAVE_LANGUAGE }; /* bits of dirty */
 
-
-static int save_auto(int value)
+/* One character in a file of the data folder. */
+static int save_char(const char *path,char value)
 {
     char tmp[520];
     FILE *f;
     int ok;
-    if(!preference[0]) return -1;
+    if(!path[0]) return -1;
 #ifdef _WIN32
     if(mkdir(host->data_dir) && errno!=EEXIST) return -1;
 #else
     if(mkdir(host->data_dir,0755) && errno!=EEXIST) return -1;
 #endif
-    snprintf(tmp,sizeof tmp,"%s.tmp",preference);
+    snprintf(tmp,sizeof tmp,"%s.tmp",path);
     f=fopen(tmp,"wb");
     if(!f) return -1;
-    ok=fputc(value?'1':'0',f)!=EOF;
-    if(fclose(f) || !ok || rename(tmp,preference)) { remove(tmp); return -1; }
+    ok=fputc(value,f)!=EOF;
+    if(fclose(f) || !ok || rename(tmp,path)) { remove(tmp); return -1; }
     return 0;
 }
 
-static int load_auto(void)
+static int load_char(const char *path)
 {
-    FILE *f=preference[0]?fopen(preference,"rb"):NULL;
-    int enabled=f && fgetc(f)=='1' && fgetc(f)==EOF && !ferror(f);
-    if(f) fclose(f);
-    return enabled;
+    FILE *f=path[0]?fopen(path,"rb"):NULL;
+    int c=EOF;
+    if(f) {
+        c=fgetc(f);
+        if(fgetc(f)!=EOF || ferror(f)) c=EOF;
+        fclose(f);
+    }
+    return c;
+}
+static int save_auto(int value) { return save_char(preference,value?'1':'0'); }
+static int load_auto(void) { return load_char(preference)=='1'; }
+static int save_language(unsigned value) { return save_char(language_file,(char)('0'+value)); }
+static unsigned load_language(void) /* without a file, Auto */
+{
+    int c=load_char(language_file);
+    return c>='0' && c<'0'+LANGS?(unsigned)(c-'0'):LANG_AUTO;
 }
 static Snapshot current;
-static int details,queued,hidden,spanish=1;
+static int details,queued,hidden;
 static time_t torque_due;
 static int speed=-1,speedlock=-1,moving_logged;
 static time_t speed_time;
@@ -61,9 +77,9 @@ static int stopped(time_t now)
 static int at_rest(void)
 {
     int ready;
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     ready=!closing && stopped(time(NULL));
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     return ready;
 }
 
@@ -76,9 +92,9 @@ static void refresh_monitoring(void)
 static int service_ready(void)
 {
     int ready;
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     ready=!closing && stopped(time(NULL));
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     return ready;
 }
 
@@ -126,11 +142,11 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
     char line[64];
     (void)self;
     if(kind==CICFW_MOD_EV_VISIBILITY) {
-        pthread_mutex_lock(&lock);
+        pthread_mutex_lock(&state_lock);
         hidden=!id;
         if(hidden) confirm_clear=0;
         pthread_cond_signal(&wake);
-        pthread_mutex_unlock(&lock);
+        pthread_mutex_unlock(&state_lock);
         return 0;
     }
     if(kind==CICFW_MOD_EV_BACK_POLICY) return (details || fault_page)?CICFW_BACK_PROVIDED:0;
@@ -147,9 +163,9 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
             lang=lang*10+buf[i+1]-'0';
         }
         if(!lang || lang>=48) return 0;
-        pthread_mutex_lock(&lock);
-        spanish=lang==4;
-        pthread_mutex_unlock(&lock);
+        pthread_mutex_lock(&state_lock);
+        cic_lang=lang;
+        pthread_mutex_unlock(&state_lock);
         return 1;
     }
     if(id<231 || id>233) return 0;
@@ -158,7 +174,7 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
     pos=snprintf(line,sizeof line,"%s HMI: ",names[index]);
     if(n<=0 || n>(int)sizeof buf) snprintf(line+pos,sizeof line-pos,"sin formato valido (%d)",n);
     else for(i=0;i<n;i++) pos+=sprintf(line+pos,"%02X",buf[i]);
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     first=samples[index]==0;
     if(samples[index]<4) ++samples[index];
     i=samples[index];
@@ -181,7 +197,7 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
         speedlock=buf[4];
         if(speedlock==1) confirm_clear=0;
     }
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     if(i<=3) host->log(host->ctx,line);
     if(first && host->refresh) host->refresh(host->ctx);
     return 1;
@@ -229,9 +245,9 @@ static int torque_sample(BdTransport *t,Snapshot *s,const char *when)
     t->close(t->ctx);
     if(s->vtg.valid&(1u<<TARGET)) snprintf(target,sizeof target,"%.0f",s->vtg.value[TARGET]);
     if(s->vtg.valid&(1u<<ACTUAL)) snprintf(actual,sizeof actual,"%.0f",s->vtg.value[ACTUAL]);
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     kmh=speed;
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     snprintf(line,sizeof line,"Torque %s: VTG=%lX xDrive=%s target=%s actual=%s clutch=%02X speed=%d",
              when,s->transfer_id,s->lmv==0?"off":s->lmv==1?"on":"unknown",target,actual,
              s->clutch<0?0xff:(unsigned)s->clutch,kmh);
@@ -243,36 +259,42 @@ static void *worker(void *unused)
     BdTransport t;
     Snapshot next;
     struct timespec deadline={0,0};
-    int saved,rc,full,service,want,now;
+    int saved,what,rc,full,service,want,now;
+    unsigned choice;
     enum LmvResult lmv;
     enum ClearResult outcome;
     Snapshot review;
     int initial=load_auto();
+    unsigned language=load_language();
     (void)unused;
     bd_moip_transport(&t);
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     check_off=automatic=initial;
+    lang_choice=language;
     refresh_monitoring();
     waiting_for_zero=initial && !stopped(time(NULL));
     busy=1;
     clock_gettime(CLOCK_REALTIME,&deadline);
     deadline.tv_sec+=60;
     initialized=1;
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     if(host->refresh) host->refresh(host->ctx);
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     for(;;) {
         if(dirty) {
             saved=automatic;
+            choice=lang_choice;
+            what=dirty;
             dirty=0;
-            pthread_mutex_unlock(&lock);
-            rc=save_auto(saved);
-            pthread_mutex_lock(&lock);
+            pthread_mutex_unlock(&state_lock);
+            rc=what&SAVE_AUTO?save_auto(saved):0;
+            if((what&SAVE_LANGUAGE) && save_language(choice)) rc=-1;
+            pthread_mutex_lock(&state_lock);
             save_error=rc!=0;
             if(!closing) {
-                pthread_mutex_unlock(&lock);
+                pthread_mutex_unlock(&state_lock);
                 if(host->refresh) host->refresh(host->ctx);
-                pthread_mutex_lock(&lock);
+                pthread_mutex_lock(&state_lock);
             }
             if(dirty) continue;
         }
@@ -288,19 +310,19 @@ static void *worker(void *unused)
             if(clock<torque_due) {
                 due.tv_sec=torque_due;
                 due.tv_nsec=0;
-                pthread_cond_timedwait(&wake,&lock,&due);
+                pthread_cond_timedwait(&wake,&state_lock,&due);
                 continue;
             }
             next=current;
-            pthread_mutex_unlock(&lock);
+            pthread_mutex_unlock(&state_lock);
             full=torque_sample(&t,&next,"live");
-            pthread_mutex_lock(&lock);
+            pthread_mutex_lock(&state_lock);
             if(full) current=next;
             torque_due=time(NULL)+(full?3:30);
             if(!closing) {
-                pthread_mutex_unlock(&lock);
+                pthread_mutex_unlock(&state_lock);
                 if(host->refresh) host->refresh(host->ctx);
-                pthread_mutex_lock(&lock);
+                pthread_mutex_lock(&state_lock);
             }
             continue;
         }
@@ -309,16 +331,16 @@ static void *worker(void *unused)
                 struct timespec expiry;
                 expiry.tv_sec=speed_time+4;
                 expiry.tv_nsec=0;
-                if(pthread_cond_timedwait(&wake,&lock,&expiry)==ETIMEDOUT &&
+                if(pthread_cond_timedwait(&wake,&state_lock,&expiry)==ETIMEDOUT &&
                    speed>=0 && time(NULL)>=speed_time+4) {
                     speed=-1;
                     confirm_clear=0;
-                    pthread_mutex_unlock(&lock);
+                    pthread_mutex_unlock(&state_lock);
                     if(host->refresh) host->refresh(host->ctx);
-                    pthread_mutex_lock(&lock);
+                    pthread_mutex_lock(&state_lock);
                 }
-            } else if(!monitoring) pthread_cond_wait(&wake,&lock);
-            else if(pthread_cond_timedwait(&wake,&lock,&deadline)==ETIMEDOUT && monitoring) {
+            } else if(!monitoring) pthread_cond_wait(&wake,&state_lock);
+            else if(pthread_cond_timedwait(&wake,&state_lock,&deadline)==ETIMEDOUT && monitoring) {
                 if(!check_off || stopped(time(NULL))) busy=1;
                 else {
                     clock_gettime(CLOCK_REALTIME,&deadline);
@@ -333,7 +355,7 @@ static void *worker(void *unused)
         clear_job=0;
         if(service) review=current;
         want=service?-1:check_off?0:check_on?1:-1;
-        pthread_mutex_unlock(&lock);
+        pthread_mutex_unlock(&state_lock);
         outcome=CLEAR_NONE;
         lmv=LMV_NONE;
         now=-1;
@@ -358,7 +380,7 @@ static void *worker(void *unused)
             if(lmv==LMV_OK) { int keep=next.lmv; outcome=auto_clear(&t,&next); next.lmv=keep; }
             if(lmv==LMV_OK || lmv==LMV_UNVERIFIED) torque_sample(&t,&next,"after");
         }
-        pthread_mutex_lock(&lock);
+        pthread_mutex_lock(&state_lock);
         if(want==1 && !service && lmv!=LMV_STOPPED && lmv!=LMV_FAILED) check_on=0;
         refresh_monitoring();
         clock_gettime(CLOCK_REALTIME,&deadline);
@@ -369,11 +391,11 @@ static void *worker(void *unused)
         busy=queued && details;
         queued=0;
         if(closing) continue;
-        pthread_mutex_unlock(&lock);
+        pthread_mutex_unlock(&state_lock);
         if(host->refresh) host->refresh(host->ctx);
-        pthread_mutex_lock(&lock);
+        pthread_mutex_lock(&state_lock);
     }
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     return NULL;
 }
 static int start(const CicFwHostV1 *h,void **self)
@@ -390,23 +412,26 @@ static int start(const CicFwHostV1 *h,void **self)
     moving_logged=0;
     *self=&current;
     closing=monitoring=automatic=dirty=save_error=0;
-    preference[0]=0;
+    lang_choice=LANG_AUTO;
+    preference[0]=language_file[0]=0;
     if(h->struct_size>=offsetof(CicFwHostV1,data_dir)+sizeof h->data_dir &&
-       h->data_dir && *h->data_dir && strlen(h->data_dir)+16<sizeof preference)
+       h->data_dir && *h->data_dir && strlen(h->data_dir)+16<sizeof preference) {
         snprintf(preference,sizeof preference,"%s/request.cfg",h->data_dir);
+        snprintf(language_file,sizeof language_file,"%s/language.cfg",h->data_dir);
+    }
     initialized=busy=0;
     memset(&current,0,sizeof current);
     current.lmv=current.clutch=current.fault_count=current.vtg.faults=-1;
-    record("xDrive Diagnosis 0.8.2 LMV write + manual DSC service");
+    record("xDrive Diagnosis 0.9.1 LMV write + manual DSC service");
     return pthread_create(&thread,NULL,worker,NULL)?-1:0;
 }
 static void stop(void *p)
 {
     (void)p;
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     closing=1;
     pthread_cond_signal(&wake);
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     pthread_join(thread,NULL);
 }
 #include "screen.h"
@@ -414,7 +439,7 @@ static void stop(void *p)
 static int choose(void *p,int row)
 {
     (void)p;
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&state_lock);
     if(closing || result==CLEAR_WORKING) goto done;
     if(fault_page) {
         if(confirm_clear) {
@@ -463,7 +488,7 @@ static int choose(void *p,int row)
             break;
         case AUTO:
             automatic=!automatic;
-            dirty=1;
+            dirty|=SAVE_AUTO;
             if(automatic) {
                 check_on=0;
                 check_off=1;
@@ -471,16 +496,28 @@ static int choose(void *p,int row)
                 busy=1;
             }
             break;
+        case LANGUAGE:
+            lang_choice=(lang_choice+1)%LANGS;
+            dirty|=SAVE_LANGUAGE;
+            break;
         }
     }
     refresh_monitoring();
     pthread_cond_signal(&wake);
 done:
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&state_lock);
     return CICFW_SEL_STAY;
 }
+#ifdef XD_FULLSCREEN /* set by build.py; the host tests use the plain list */
+#include "fullscreen.h"
+static const CicFwDataModuleV1 api={
+    {CICFW_MODULE_ABI_MAJOR,sizeof(CicFwDataModuleV1),start,ui_close,ui_rows,ui_choose,ui_event},
+    CICFW_DATA_SPEED|CICFW_DATA_PARKINGBRAKE|CICFW_DATA_SPEEDLOCK|CICFW_DATA_LANGUAGE
+};
+#else
 static const CicFwDataModuleV1 api={
     {CICFW_MODULE_ABI_MAJOR,sizeof(CicFwDataModuleV1),start,stop,rows,choose,event},
     CICFW_DATA_SPEED|CICFW_DATA_PARKINGBRAKE|CICFW_DATA_SPEEDLOCK|CICFW_DATA_LANGUAGE
 };
+#endif
 const CicFwModuleV1 *cicfw_module_query(void) { return &api.base; }

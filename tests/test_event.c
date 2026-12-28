@@ -50,6 +50,7 @@ int main(void){
     CicFwHostV1 h={0};
     unsigned id;
     char list[32][CICFW_ROW_MAX];
+    cic_lang=4;
     h.log=capture;h.refresh=refresh;h.parcel_bytes=read_sample;
     host=&h;
     real_parcels(&h);
@@ -67,6 +68,14 @@ int main(void){
     h.data_dir=".";
     strcpy(preference,"./monitor.cfg");
     assert(!load_auto() && !save_auto(1) && load_auto());
+    strcpy(language_file,"./language.cfg");
+    assert(load_language()==LANG_AUTO && !save_language(LANG_IT) && load_language()==LANG_IT);
+    assert(!save_char(language_file,'9') && load_language()==LANG_AUTO);
+    {
+        static const unsigned cic[]={0,1,2,3,4,5,6,9,15,16},want[]={LANG_EN,LANG_DE,LANG_EN,LANG_EN,LANG_ES,LANG_IT,LANG_FR,LANG_EN,LANG_FR,LANG_ES};
+        for(id=0;id<10;id++) { cic_lang=cic[id]; assert(lang_now()==want[id]); }
+        cic_lang=4;
+    }
     initialized=1;
     current.lmv=-1;
     choose(NULL,TOGGLE);
@@ -93,16 +102,22 @@ int main(void){
     assert(event(NULL,2,231,"\0\0\0\0"));
     current.transfer_id=0x950;
     current.fault_count=3;
-    assert(rows(NULL,list,32)==6 && !strcmp(list[1],"Velocidad: 0"));
+    assert(rows(NULL,list,32)==7 && !strcmp(list[1],"Velocidad: 0"));
     assert(!strcmp(list[TOGGLE],"Desactivar xDrive"));
     current.lmv=0;
-    assert(rows(NULL,list,32)==6 && !strcmp(list[TOGGLE],"Activar xDrive"));
+    assert(rows(NULL,list,32)==7 && !strcmp(list[TOGGLE],"Activar xDrive"));
     current.lmv=-1;
     assert(strstr(list[FAULTS],"3") && !strstr(list[FAULTS],"DSC"));
     assert(!strcmp(list[VTG],"Datos VTG"));
     speed_time-=10;
     assert(rows(NULL,list,2)==2 && strstr(list[1],DASH));
-    busy=0;
+    busy=dirty=0;
+    choose(NULL,LANGUAGE);
+    choose(NULL,LANGUAGE);
+    choose(NULL,LANGUAGE);
+    assert(lang_choice==LANG_DE && dirty==SAVE_LANGUAGE && !busy);
+    assert(rows(NULL,list,32)==8 && !strcmp(list[LANGUAGE],"Sprache: Deutsch") && !strcmp(list[VTG],"VTG-Daten"));
+    lang_choice=LANG_AUTO;
     choose(NULL,VTG);
     assert(details && busy);
     assert(event(NULL,CICFW_MOD_EV_BACK_POLICY,6,NULL)==CICFW_BACK_PROVIDED);
@@ -116,7 +131,7 @@ int main(void){
     choose(NULL,1);
     assert(busy);
     choose(NULL,0);
-    assert(!details && rows(NULL,list,32)>=6 && !strcmp(list[VTG],"VTG details"));
+    assert(!details && rows(NULL,list,32)>=7 && !strcmp(list[VTG],"VTG details"));
     assert(event(NULL,2,238,"\0\0\0\4"));
     choose(NULL,VTG);
     assert(queued);
