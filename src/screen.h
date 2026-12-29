@@ -60,6 +60,12 @@ static const char *service_label(void)
     }
 }
 
+/* The car was identified, but its controllers are not ones that can be switched (F10/F11 and others). */
+static int no_switch(void)
+{
+    return current.dsc_id && !lmv_supported(&current) && !dxc_supported(&current);
+}
+
 static int rows(void *p,char out[][CICFW_ROW_MAX],int max)
 {
     int n=0,i;
@@ -110,12 +116,17 @@ static int rows(void *p,char out[][CICFW_ROW_MAX],int max)
                 "Geschwindigkeit","Vitesse","Velocità"));
         else ROW("%s: %d",T("Speed","Velocidad",
                 "Geschwindigkeit","Vitesse","Velocità"),speed);
-        ROW("%s",(check_off || current.lmv==0)?T("Enable xDrive","Activar xDrive",
+        if(no_switch()) ROW("%s",T("Switching: not on this car","Cambio: no en este coche",
+                "Schalten: nicht bei diesem Auto","Bascule : pas sur cette voiture","Commutazione: non su questa auto"));
+        else ROW("%s",(check_off || current.lmv==0)?T("Enable xDrive","Activar xDrive",
                 "xDrive aktivieren","Activer xDrive","Attiva xDrive"):T("Disable xDrive","Desactivar xDrive",
                 "xDrive deaktivieren","Désactiver xDrive","Disattiva xDrive"));
+        /* Still shown as on when it was set before, so that it can be turned off. */
         ROW("%s: %s",T("Disable at startup","Desactivar al arrancar",
                 "Beim Start deaktivieren","Désactiver au démarrage","Disattiva all'avvio"),
-                automatic?T("on","activado","an","actif","attivo"):T("off","desactivado","aus","inactif","spento"));
+                automatic?T("on","activado","an","actif","attivo"):
+                no_switch()?T("not available","no disponible","nicht verfügbar","indisponible","non disponibile"):
+                T("off","desactivado","aus","inactif","spento"));
         if(current.fault_count<0) ROW("%s: " DASH,T("Faults","Averías",
                 "Fehler","Défauts","Guasti"));
         else ROW("%s: %d",T("Faults","Averías",
@@ -123,7 +134,7 @@ static int rows(void *p,char out[][CICFW_ROW_MAX],int max)
         ROW("%s",T("VTG details","Datos VTG",
                 "VTG-Daten","Données VTG","Dati VTG"));
         ROW("%s: %s",T("Language","Idioma","Sprache","Langue","Lingua"),lang_names[lang_choice%LANGS]);
-        if((check_off || check_on) && !stopped(now)) ROW("%s",T("Waiting for zero speed","Esperando velocidad cero",
+        if((check_off || check_on) && !no_switch() && !stopped(now)) ROW("%s",T("Waiting for zero speed","Esperando velocidad cero",
                 "Warten auf Stillstand","En attente de l'arrêt","In attesa di arresto"));
         if(save_error) ROW("%s",T("Save failed","Error al guardar",
                 "Speichern fehlgeschlagen","Échec de l'enregistrement","Salvataggio non riuscito"));

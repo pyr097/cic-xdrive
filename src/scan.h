@@ -14,17 +14,24 @@ typedef struct {
 } Snapshot;
 typedef void (*Logger)(const char *);
 
-static int request(BdTransport *t, Logger log, unsigned addr,
-                   const unsigned char *q, unsigned len, unsigned char *r)
+static void log_reply(Logger log,unsigned addr,const unsigned char *q,unsigned len,
+                      int rc,unsigned nrc,const unsigned char *r,unsigned n)
 {
     char line[160];
-    unsigned n=0, nrc=0, i;
-    int rc=t->query(t->ctx,addr,q,len,r,&n,&nrc,1600);
+    unsigned i;
     int pos=snprintf(line,sizeof line,"ECU=%02X req=",addr);
     for(i=0;i<len;i++) pos+=sprintf(line+pos,"%02X",q[i]);
     pos+=sprintf(line+pos," rc=%d nrc=%02X len=%u data=",rc,nrc,n);
     for(i=0;i<n && i<32;i++) pos+=sprintf(line+pos,"%02X",r[i]);
     log(line);
+}
+
+static int request(BdTransport *t, Logger log, unsigned addr,
+                   const unsigned char *q, unsigned len, unsigned char *r)
+{
+    unsigned n=0, nrc=0;
+    int rc=t->query(t->ctx,addr,q,len,r,&n,&nrc,1600);
+    log_reply(log,addr,q,len,rc,nrc,r,n);
     return rc ? 0 : (int)n;
 }
 
@@ -116,6 +123,12 @@ static int lmv_dsc(unsigned long id)
     return id==0xf1620 || id==0xf1860 || id==0xf1bd0 || id==0xf2510 || id==0xf2850;
 }
 
+/* These also answer the state (22 DB E1), but are not switched: 0F1060 (F10, F11). */
+static int lmv_readable(unsigned long id)
+{
+    return lmv_dsc(id) || id==0xf1060;
+}
+
 static void scan(BdTransport *t, Logger log, Snapshot *s,int details)
 {
     static const unsigned char lmv[]={0x22,0xdb,0xe1}, clutch[]={0x21,1};
@@ -142,7 +155,7 @@ static void scan(BdTransport *t, Logger log, Snapshot *s,int details)
     vg=identify(t,log,0x19,uds);
     if(!id && !vg) { uds=0; vg=identify(t,log,0x19,0); }
     s->transfer_id=vg;
-    if(uds && lmv_dsc(id)) {
+    if(uds && lmv_readable(id)) {
         n=request(t,log,0x29,lmv,sizeof lmv,r);
         if(n==4 && !memcmp(r,"\x62\xdb\xe1",3) && r[3]<=1) {
             s->lmv=r[3];

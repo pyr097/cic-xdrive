@@ -11,5 +11,6 @@ static int row_style(int page,int row)
         return !busy && current.fault_count>0 && stopped(time(NULL))?XD_DANGER:XD_NOTE;
     if((page==XD_FAULT || page==XD_VTG) && row==1 && busy) return XD_NOTE;
     if(page==XD_MAIN && !row) return XD_STATE;
+    if(page==XD_MAIN && no_switch() && (row==TOGGLE || (row==AUTO && !automatic))) return XD_NOTE;
     return page==XD_MAIN && row>LANGUAGE?XD_NOTE:XD_NORMAL;
 }

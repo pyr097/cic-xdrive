@@ -91,6 +91,7 @@ static enum LmvResult lmv_write(BdTransport *t,Logger log,const Snapshot *s,int 
     q[3]=(unsigned char)want;
     log(want?"DSC LMV enable":"DSC LMV disable");
     rc=t->query(t->ctx,0x29,q,sizeof q,r,&size,&nrc,3000);
+    log_reply(log,0x29,q,sizeof q,rc,nrc,r,size);
     if(rc==1) { result=LMV_REJECTED; goto out; }
     if(rc || size!=3 || memcmp(r,"\x6e\xdb\xe1",3)) goto out;
     n=request(t,log,0x29,read,sizeof read,r);
@@ -128,6 +129,7 @@ static enum LmvResult dxc_write(BdTransport *t,Logger log,const Snapshot *s,int 
     q[2]=want?0:1;
     log(want?"DXC clutch active":"DXC clutch passive");
     rc=t->query(t->ctx,0x29,q,sizeof q,r,&size,&nrc,3000);
+    log_reply(log,0x29,q,sizeof q,rc,nrc,r,size);
     if(rc==1) { result=LMV_REJECTED; goto out; }
     if(rc || size<3 || r[0]!=0x71 || r[1]!=0x20) goto out;
     if(r[2]==q[2]) { *now=want; result=LMV_OK; }

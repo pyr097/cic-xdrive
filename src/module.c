@@ -422,7 +422,7 @@ static int start(const CicFwHostV1 *h,void **self)
     initialized=busy=0;
     memset(&current,0,sizeof current);
     current.lmv=current.clutch=current.fault_count=current.vtg.faults=-1;
-    record("xDrive Diagnosis 0.9.2 LMV write + manual DSC service");
+    record("xDrive Diagnosis 0.8.3.1 LMV write + manual DSC service");
     return pthread_create(&thread,NULL,worker,NULL)?-1:0;
 }
 static void stop(void *p)
@@ -476,6 +476,7 @@ static int choose(void *p,int row)
     } else if(initialized) {
         switch(row) {
         case TOGGLE:
+            if(no_switch()) break;
             if(check_off || current.lmv==0) {
                 check_on=1;
                 check_off=0;
@@ -487,6 +488,7 @@ static int choose(void *p,int row)
             busy=1;
             break;
         case AUTO:
+            if(no_switch() && !automatic) break;
             automatic=!automatic;
             dirty|=SAVE_AUTO;
             if(automatic) {

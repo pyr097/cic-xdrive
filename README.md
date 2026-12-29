@@ -12,8 +12,8 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 ## What's new:
 
-This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.9.0. Compared with
-the original:
+This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.3.
+The current build is **0.8.3 Release 1** (version 0.8.3.1). Compared with the original:
 
 **Look**
 
@@ -27,6 +27,7 @@ the original:
 
 **Functions**
 
+- On a car whose xDrive cannot be switched, the screen says **not on this car** instead of offering a button that does nothing.
 - The menu entry opens the full screen directly, without pressing **Open xDrive** first.
 - **German, French and Italian** as well as English and Spanish.
 - New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
@@ -38,11 +39,25 @@ the original:
 - It builds on its own, without the CFW source next to it.
 - Repeated builds are much faster, because the graphics library is compiled only once.
 
-What the app sends to the car, and when, is the same as in the original. This fork has been tested on a PC only, not yet in a car.
+What the app sends to the car, and when, is the same as in the original (0.8.3). This fork has been tested on a PC only, not yet in a car.
+
+## Which cars can do what
+
+| Your car's controller | State shown | Switching off and on |
+| --- | --- | --- |
+| F series DSC `0F1620`, `0F1860`, `0F1BD0`, `0F2510`, `0F2850` | yes | yes |
+| F10 / F11, DSC `0F1060` | yes | **no** |
+| E series DXC `0BC1`, `0BC5`, `0BC8`, `0BC9`, `0BCA` with a transfer case | yes | yes |
+| Any other | as far as the unit gives it | **no** |
+
+Where switching is not possible, the row reads **Switching: not on this car** and **Disable at startup** reads **not available**.
+The controller found is shown on the **VTG details** page. **No car has confirmed the disconnect yet.**
+
+![Main page on a car that cannot be switched](docs/images/no-switch.png)
 
 ## Highlights
 
-- **xDrive off and on** for the current ignition cycle, only at zero speed, and read back or confirmed by the controller.
+- **xDrive off and on** on [the cars that can](#which-cars-can-do-what), for the current ignition cycle, only at zero speed, and read back or confirmed by the controller.
 - **Disable at startup** applies it again on every start.
 - **Live torque** of the transfer case, requested and actual, also while driving.
 - **Transfer case readings**: clutch, actuator, temperatures, loads and supply voltages, as far as the unit gives them.
@@ -76,6 +91,8 @@ speed sample, or an active speed lock, defers every write.
 
 ## Disabling xDrive
 
+> **No car has confirmed the disconnect yet.** The requests are the ones of the BMW diagnosis files, but so far no owner has reported a car that drives with two wheels after them. Look at the row **xDrive** and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
+
 The change lasts for the current ignition cycle only. The controller drops it when the ignition goes off, so **Disable at startup** applies it again on each start.
 
 | Series | Controller | Request | Confirmation |
@@ -83,7 +100,9 @@ The change lasts for the current ignition cycle only. The controller drops it wh
 | F | DSC `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850` | UDS `2E DB E1 00` off, `01` on (`LMV_FUNKTION`) | Read back `22 DB E1` |
 | E | DXC `0BC1` · `0BC5` · `0BC8` · `0BC9` · `0BCA` with a transfer case | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
 
-After a verified change the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line for the change itself. Check the CFW log for rejected or unverified writes. On E-series cars the plugin remembers the confirmed state for the session, because the controller has no read job for it.
+On the DSC `0F1060` (F10, F11) the plugin shows the state but does not change it.
+
+After a verified change the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line for the change itself. The CFW log keeps the answer to every write, also the rejected ones with their code. On E-series cars the plugin remembers the confirmed state for the session, because the controller has no read job for it.
 
 ## DSC fault codes
 
@@ -153,9 +172,12 @@ Needs [CFW](https://github.com/pyr097/cic-plugin-framework) 0.12.0 or later and 
 1. Install CFW first, if the car does not have it yet: follow the steps of
    [CFW](https://github.com/pyr097/cic-plugin-framework).
 2. [Build](#building) the ZIP of this app, extract it to the root of a FAT32 USB stick and insert it with the CIC running.
-3. Open **Settings > CFW > Install and manage apps** and install or update **xDrive**. It replaces the original xDrive, because
-   both use the same app id. **Disable at startup** keeps its setting.
+3. Open **Settings > CFW** and install or update **xDrive**. It replaces the original xDrive, because both use the same app id.
+   **Disable at startup** keeps its setting.
 4. Restart the CIC, then open **Vehicle information > xDrive**. The first read starts on its own.
+
+**Coming from 0.9.1 or 0.9.2 of this fork:** this version has a lower number, because it now follows the number of the
+original. The CFW installer stick never replaces an app with a lower number by itself, so update it in **Settings > CFW**.
 
 ```text
 USB/
@@ -210,7 +232,7 @@ python build.py
 It writes `out/xDrive-<version>.zip`. With the USB ZIP of CFW as argument it also writes one package with both:
 
 ```powershell
-python build.py CFW-0.12.0-usb.zip
+python build.py CFW-0.12.4-usb.zip
 ```
 
 The tests need a PC GCC with pthreads, such as MinGW:

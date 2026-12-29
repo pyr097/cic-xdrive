@@ -44,6 +44,14 @@ int main(int argc,char **argv)
     host=&h;
     if(argc>1) folder=argv[1];
     initialized=1;
+    /* Controllers that cannot be switched: the two rows do nothing, but a startup request can be taken back. */
+    current.dsc_id=0xf1060; current.uds=1; current.lmv=1;
+    choose(NULL,TOGGLE); assert(!check_off && !check_on && !busy);
+    choose(NULL,AUTO); assert(!automatic && !check_off && !busy);
+    automatic=check_off=1; choose(NULL,AUTO); assert(!automatic);
+    check_off=busy=dirty=0; current.dsc_id=0xf1860;
+    choose(NULL,TOGGLE); assert(check_off && busy);
+    check_off=busy=waiting_for_zero=0;
     for(size=0;size<2;size++) {
         wide=size?800:1280;
         draw_size(wide);
@@ -55,6 +63,8 @@ int main(int argc,char **argv)
             current.dsc_id=0xbca; current.lmv=1; current.fault_count=0; current.vtg.faults=0; current.clutch=2;
             shot("main",XD_MAIN,2);
             shot("language",XD_MAIN,LANGUAGE);
+            current.uds=1; current.dsc_id=0xf1060; shot("no-switch",XD_MAIN,2);
+            current.uds=0; current.dsc_id=0xbca;
             current.lmv=0; check_off=automatic=save_error=1; speed=42;
             shot("waiting",XD_MAIN,2);
             save_error=0; shot("disabled",XD_MAIN,2);
