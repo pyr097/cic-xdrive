@@ -39,6 +39,9 @@ static int save_char(const char *path,char value)
     f=fopen(tmp,"wb");
     if(!f) return -1;
     ok=fputc(value,f)!=EOF;
+#ifdef _WIN32
+    if(ok) remove(path); /* PC tests only: rename() does not replace a file on Windows */
+#endif
     if(fclose(f) || !ok || rename(tmp,path)) { remove(tmp); return -1; }
     return 0;
 }
