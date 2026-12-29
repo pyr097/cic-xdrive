@@ -4,6 +4,20 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The fonts of LVGL, and the letters they lack (letters.c). */
+LV_FONT_DECLARE(xd_text_14)
+LV_FONT_DECLARE(xd_text_20)
+LV_FONT_DECLARE(xd_text_28)
+LV_FONT_DECLARE(xd_text_40)
+#undef lv_font_montserrat_14
+#undef lv_font_montserrat_20
+#undef lv_font_montserrat_28
+#undef lv_font_montserrat_40
+#define lv_font_montserrat_14 xd_text_14
+#define lv_font_montserrat_20 xd_text_20
+#define lv_font_montserrat_28 xd_text_28
+#define lv_font_montserrat_40 xd_text_40
+
 /* The palette of CFW and Live Monitor. */
 #define BG 0x071119
 #define PANEL 0x0e2233
@@ -63,7 +77,8 @@ static lv_obj_t *label(lv_obj_t *p,const char *s,int x,int y,int w,const lv_font
     lv_obj_set_style_text_align(l,align,0);
     return l;
 }
-static void plain(char *s) /* the fonts are ASCII plus the degree sign; never longer than the UTF-8 */
+/* Without accents, as the texts up to Italian are drawn; letters: keep them. Never longer than the UTF-8. */
+static void plain(char *s,int letters)
 {
     static const struct { const char *from,*to; } map[]={
         {"\xc3\xa4","ae"},{"\xc3\xb6","oe"},{"\xc3\xbc","ue"},{"\xc3\x84","Ae"},{"\xc3\x96","Oe"},{"\xc3\x9c","Ue"},{"\xc3\x9f","ss"},
@@ -75,6 +90,11 @@ static void plain(char *s) /* the fonts are ASCII plus the degree sign; never lo
     unsigned i;
     while(*s) {
         if(!((unsigned char)*s&0x80)) { *o++=*s++; continue; }
+        if(letters && (((unsigned char)*s>=0xc3 && (unsigned char)*s<=0xc5) || (unsigned char)*s==0xd0 || (unsigned char)*s==0xd1)) {
+            if(((unsigned char)s[1]&0xc0)!=0x80) { s++; continue; } /* cut in two */
+            *o++=*s++; *o++=*s++;
+            continue;
+        }
         for(i=0;i<sizeof map/sizeof *map;i++) if(!strncmp(s,map[i].from,strlen(map[i].from))) break;
         if(i<sizeof map/sizeof *map) {
             const char *t=map[i].to;
@@ -86,6 +106,22 @@ static void plain(char *s) /* the fonts are ASCII plus the degree sign; never lo
         }
     }
     *o=0;
+}
+/* Capitals for the letters of all the languages. */
+static void upper(char *s)
+{
+    unsigned char *c=(unsigned char *)s;
+    for(;*c;c++) {
+        if(*c>='a' && *c<='z') *c-=32;
+        if(*c<0xc3 || !c[1]) continue;
+        if(*c==0xc3 && c[1]>=0xa0 && c[1]!=0xb7 && c[1]!=0xbf) c[1]-=0x20;
+        else if(*c==0xc4 && (c[1]==0x85 || c[1]==0x87 || c[1]==0x99)) c[1]--;
+        else if(*c==0xc5 && (c[1]==0x82 || c[1]==0x84 || c[1]==0x9b || c[1]==0xba || c[1]==0xbc)) c[1]--;
+        else if(*c==0xd0 && c[1]>=0xb0) c[1]-=0x20;
+        else if(*c==0xd1 && c[1]<0x90) { *c=0xd0; c[1]+=0x20; }
+        else if(*c==0xd1 && c[1]==0x91) { *c=0xd0; c[1]=0x81; }
+        c++;
+    }
 }
 /* "Name: value" and "DTC 1234   Status 08" in two. Returns the value, or NULL. */
 static char *split(char *s)
@@ -134,12 +170,12 @@ static void list(int from,int top)
 /* A reading, like the cards of Live Monitor: caption, value and unit. */
 static void reading(int i,int x,int y,int w,int h)
 {
-    char name[XD_TEXT],*value,*unit=NULL,*c;
+    char name[XD_TEXT],*value,*unit=NULL;
     lv_obj_t *o=card(x,y,w,h,i==focus,PANEL),*l;
     bar(o,0,0,w-2,3,i==focus?HOT:ACCENT);
     strcpy(name,rows[i]);
     value=split(name);
-    for(c=name;*c;c++) if(*c>='a' && *c<='z') *c-=32;
+    upper(name);
     l=lv_label_create(o);
     lv_obj_set_style_text_font(l,&lv_font_montserrat_14,0);
     lv_obj_set_style_text_color(l,lv_color_hex(CAPTION),0);
@@ -199,13 +235,13 @@ static int take(XdMsg *m)
     m->text[XD_TEXT-1]=0;
     if(m->kind==XD_TITLE) {
         strcpy(title,m->text);
-        plain(title);
+        plain(title,m->style&XD_LETTERS);
         return 1;
     }
     if(m->kind!=XD_ROW || m->index<0 || m->index>=XD_ROWS || m->count>XD_ROWS) return 0;
     strcpy(rows[m->index],m->text);
-    plain(rows[m->index]);
-    style[m->index]=m->style;
+    plain(rows[m->index],m->style&XD_LETTERS);
+    style[m->index]=m->style&~XD_LETTERS;
     count=m->count; focus=m->focus; page=m->page;
     return 1;
 }

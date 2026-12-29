@@ -79,7 +79,7 @@ static void *ui_main(void *unused)
     if(pid<0) { close(pair[0]); goto failed; }
     fcntl(pair[0],F_SETFL,O_NONBLOCK);
     for(;;) {
-        int stop,shown,focus,page;
+        int stop,shown,focus,page,letters;
         XdMsg m;
         if(waitpid(pid,&status,WNOHANG)==pid) { close(pair[0]); record("Full screen ended; using the BMW list"); goto failed; }
         n=rows(&current,text,XD_ROWS);
@@ -91,8 +91,9 @@ static void *ui_main(void *unused)
         if(stop) break;
         memset(&m,0,sizeof m);
         pthread_mutex_lock(&state_lock);
-        for(i=0;i<n;i++) style[i]=row_style(page,i);
-        m.kind=XD_TITLE; m.page=page;
+        letters=lang_now()>LANG_IT?XD_LETTERS:0;
+        for(i=0;i<n;i++) style[i]=row_style(page,i)|letters;
+        m.kind=XD_TITLE; m.page=page; m.style=letters;
         snprintf(m.text,sizeof m.text,"%s",page_title(page));
         pthread_mutex_unlock(&state_lock);
         if(shown && (!was || memcmp(&m,&head,sizeof m)) && send(pair[0],&m,sizeof m,0)==sizeof m) head=m;
@@ -157,13 +158,18 @@ static void ui_key(const CicFwKeyEventV1 *k)
 
 static int ui_rows(void *p,char out[][CICFW_ROW_MAX],int max)
 {
-    if(!ui_usable()) return rows(p,out,max);
+    if(!ui_usable()) return rows_for(1,out,max);
+    (void)p;
     if(max<1) return 0;
     pthread_mutex_lock(&ui_lock);
     if(ui_opened) { ui_opened=0; ui_launching=1; ui_opened_at=ui_now(); }
     pthread_mutex_unlock(&ui_lock);
     pthread_mutex_lock(&state_lock);
-    snprintf(out[0],CICFW_ROW_MAX,"%s",T("Open xDrive","Abrir xDrive","xDrive \xc3\xb6" "ffnen","Ouvrir xDrive","Apri xDrive"));
+    bmw_list=1;
+    snprintf(out[0],CICFW_ROW_MAX,"%s",T("Open xDrive","Abrir xDrive","xDrive \xc3\xb6" "ffnen","Ouvrir xDrive","Apri xDrive",
+                "xDrive openen","Abrir xDrive","Otwórz xDrive","Открыть xDrive"));
+    if(lang_now()==LANG_PL) lang_plain(out[0]);
+    bmw_list=0;
     pthread_mutex_unlock(&state_lock);
     return 1;
 }

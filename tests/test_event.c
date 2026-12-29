@@ -70,10 +70,10 @@ int main(void){
     assert(!load_auto() && !save_auto(1) && load_auto());
     strcpy(language_file,"./language.cfg");
     assert(load_language()==LANG_AUTO && !save_language(LANG_IT) && load_language()==LANG_IT);
-    assert(!save_char(language_file,'9') && load_language()==LANG_AUTO);
+    assert(!save_char(language_file,'x') && load_language()==LANG_AUTO);
     {
-        static const unsigned cic[]={0,1,2,3,4,5,6,9,15,16},want[]={LANG_EN,LANG_DE,LANG_EN,LANG_EN,LANG_ES,LANG_IT,LANG_FR,LANG_EN,LANG_FR,LANG_ES};
-        for(id=0;id<10;id++) { cic_lang=cic[id]; assert(lang_now()==want[id]); }
+        static const unsigned cic[]={0,1,2,3,4,5,6,9,15,16,7,8,14,17,18,19,240},want[]={LANG_EN,LANG_DE,LANG_EN,LANG_EN,LANG_ES,LANG_IT,LANG_FR,LANG_EN,LANG_FR,LANG_ES,LANG_NL,LANG_NL,LANG_PT,LANG_RU,LANG_PL,LANG_EN,LANG_EN};
+        for(id=0;id<17;id++) { cic_lang=cic[id]; assert(lang_now()==want[id]); }
         cic_lang=4;
     }
     initialized=1;

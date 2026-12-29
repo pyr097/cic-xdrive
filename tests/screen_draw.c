@@ -31,14 +31,17 @@ static void check(lv_obj_t *o)
 {
     unsigned i;
     if(lv_obj_check_type(o,&lv_label_class)) {
-        const char *s=lv_label_get_text(o),*p;
+        const char *s=lv_label_get_text(o);
+        lv_font_glyph_dsc_t g;
+        uint32_t at=0;
         const lv_font_t *f=lv_obj_get_style_text_font(o,0);
         lv_point_t size;
         int space=lv_obj_get_style_text_letter_space(o,0),wrap=space!=0; /* captions of the cards: two lines */
         lv_txt_get_size(&size,s,f,space,0,wrap?lv_obj_get_width(o):LV_COORD_MAX,LV_TEXT_FLAG_NONE);
         if(size.x>lv_obj_get_width(o) || size.y>f->line_height*(wrap?2:1)) { printf("FAIL cut off at %d px: %s\n",W,s); bad=1; }
-        for(p=s;*p;p++) if(*p=='?' || ((unsigned char)*p>126 && (unsigned char)*p!=0xc2 && (unsigned char)*p!=0xb0)) {
-            printf("FAIL not in the font: %s\n",s); bad=1; break;
+        while(s[at]) {
+            unsigned c=_lv_txt_encoded_next(s,&at);
+            if(c=='?' || !lv_font_get_glyph_dsc(f,&g,c,0)) { printf("FAIL not in the font: %s\n",s); bad=1; break; }
         }
     }
     for(i=0;i<lv_obj_get_child_cnt(o);i++) check(lv_obj_get_child(o,i));

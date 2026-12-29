@@ -1,8 +1,10 @@
 /* The name of a page and how a row of it is drawn full screen. With the lock held. */
 static const char *page_title(int page)
 {
-    return page==XD_VTG?T("VTG details","Datos VTG","VTG-Daten","Données VTG","Dati VTG"):
-        page==XD_MAIN?"xDrive":T("DSC faults","Averías del DSC","DSC-Fehler","Défauts DSC","Guasti DSC");
+    return page==XD_VTG?T("VTG details","Datos VTG","VTG-Daten","Données VTG","Dati VTG",
+                "VTG-gegevens","Dados VTG","Dane VTG","Данные VTG"):
+        page==XD_MAIN?"xDrive":T("DSC faults","Averías del DSC","DSC-Fehler","Défauts DSC","Guasti DSC",
+                "DSC-fouten","Erros DSC","Błędy DSC","Ошибки DSC");
 }
 static int row_style(int page,int row)
 {

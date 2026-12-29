@@ -60,8 +60,9 @@ print(f"graphics: {len(todo)} of {len(robj)} files to compile",flush=True)
 with ThreadPoolExecutor(max(4,os.cpu_count() or 4)) as pool:
     for n,_ in enumerate(pool.map(compile_lvgl,todo),1):
         if n%40==0: print(f"  {n}/{len(todo)}",flush=True)
-robj.append(out/"renderer.o")
-run("ntosh-gcc-3.3.5",[*flags,"-Wall","-c",root/"src/renderer.c","-o",robj[-1]])
+for name in ("renderer","letters"):
+    robj.append(out/(name+".o"))
+    run("ntosh-gcc-3.3.5",[*flags,"-Wall","-c",root/f"src/{name}.c","-o",robj[-1]])
 renderer=out/"renderer"
 # The CIC has the real libcicfw-gfx.so, installed by CFW. This one only tells the linker that it exists.
 gfx=out/"libcicfw-gfx.so"

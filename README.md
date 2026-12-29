@@ -13,7 +13,7 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.3.
-The current build is **0.8.3 Release 1** (version 0.8.3.1). Compared with the original:
+The current build is **0.8.3 Release 2** (version 0.8.3.2). Compared with the original:
 
 **Look**
 
@@ -29,7 +29,7 @@ The current build is **0.8.3 Release 1** (version 0.8.3.1). Compared with the or
 
 - On a car whose xDrive cannot be switched, the screen says **not on this car** instead of offering a button that does nothing.
 - The menu entry opens the full screen directly, without pressing **Open xDrive** first.
-- **German, French and Italian** as well as English and Spanish.
+- **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish.
 - New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation page the controller goes straight from **Cancel** to **Confirm clear**. It always starts on Cancel.
 
@@ -63,7 +63,7 @@ The controller found is shown on the **VTG details** page. **No car has confirme
 - **Transfer case readings**: clutch, actuator, temperatures, loads and supply voltages, as far as the unit gives them.
 - **DSC fault codes**, and clearing them after a confirmation.
 - **BMW list as a way back**: if the full screen cannot run, the same rows appear as a BMW list.
-- English, Spanish, German, French and Italian, following the CIC language or set by hand.
+- English, Spanish, German, French, Italian, Dutch, Portuguese, Polish and Russian, following the CIC language or set by hand.
 
 ## Main page
 
@@ -81,7 +81,7 @@ The controller found is shown on the **VTG details** page. **No car has confirme
 | **Disable at startup** | Every start disables xDrive, beginning right away when it is switched on. |
 | **Faults** | Number of codes in the DSC. Opens the fault list and the clearing. |
 | **VTG details** | Opens the transfer case page and requests a full reading. |
-| **Language** | Auto, English, Español, Deutsch, Français, Italiano. Each press goes to the next one. |
+| **Language** | Auto, English, Español, Deutsch, Français, Italiano, Nederlands, Português, Polski, Русский. Each press goes to the next one. |
 
 **Waiting for zero speed** appears below while a change is pending and the car is moving.
 
@@ -152,12 +152,20 @@ A dash means no usable measurement was returned. The overview and VTG fault coun
 | ![Main page in Italian](docs/images/language-italian.png) | ![Transfer case readings in German](docs/images/language-german.png) |
 | **French** | **Spanish** |
 | ![Fault list in French](docs/images/language-french.png) | ![Main page in Spanish](docs/images/language-spanish.png) |
+| **Russian** | **Polish** |
+| ![Main page in Russian](docs/images/language-russian.png) | ![Fault list in Polish](docs/images/language-polish.png) |
+| **Portuguese** | **Dutch** |
+| ![Transfer case readings in Portuguese](docs/images/language-portuguese.png) | ![Main page in Dutch](docs/images/language-dutch.png) |
 
 With **Language** on **Auto** the app follows the CIC, and uses English when the CIC is in a language it does not have. The choice is
 remembered, also after updating the app. It is separate from the language of CFW and of the other apps.
 
-On the full screen accented letters are written without the accent, because the fonts on the CIC do not include them. The BMW list
-does show them.
+On the full screen, Spanish, German, French and Italian are written without accents. Dutch, Portuguese, Polish and Russian have all
+their letters.
+
+The BMW list, and the row that opens the app, are drawn by the CIC with its own font, which may not have every letter. In Polish
+they are written without the Polish accents. In Russian they are in Russian when the CIC itself is in Russian, and in English on any
+other CIC.
 
 ## Screen sizes
 
@@ -248,6 +256,7 @@ python tests/run.py
 | [src/lang.h](src/lang.h) | Choice of the language |
 | [src/fullscreen.h](src/fullscreen.h), [src/look.h](src/look.h) | Full screen: controller, messages to the renderer, titles and row styles |
 | [src/renderer.c](src/renderer.c) | Draws the full screen |
+| [src/letters.c](src/letters.c) | Letters that the LVGL fonts lack |
 | [src/vtg.h](src/vtg.h) | Transfer case measurement decoding and unit conversions |
 | [src/service.h](src/service.h) | xDrive on/off writes, automatic and manual DSC fault clearing |
 | [src/scan.h](src/scan.h) | Controller identification, clutch decoding and fault retrieval |

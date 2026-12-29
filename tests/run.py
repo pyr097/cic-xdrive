@@ -41,7 +41,9 @@ with tempfile.TemporaryDirectory() as tmp:
             extra = [e for e in extra if e != "screens"]
             obj = Path(tmp)/"draw.o"
             subprocess.run(["gcc", *lv, "-Wall", "-Wextra", "-Werror", f"-I{src}", "-c", str(tests/"screen_draw.c"), "-o", str(obj)], check=True)
-            extra += [obj, lvgl]
+            letters = Path(tmp)/"letters.o"
+            subprocess.run(["gcc", *lv, "-Wall", "-Wextra", "-Werror", "-c", str(src/"letters.c"), "-o", str(letters)], check=True)
+            extra += [obj, letters, lvgl]
             flags = [*flags, "-lm"]
             if len(sys.argv) > 1:
                 Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)

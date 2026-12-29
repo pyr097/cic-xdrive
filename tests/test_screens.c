@@ -13,18 +13,25 @@ static void shot(const char *name,int page,int focus)
     static char text[XD_ROWS][CICFW_ROW_MAX];
     char path[600];
     XdMsg m;
-    int i,n=rows(NULL,text,XD_ROWS);
+    int i,n=rows(NULL,text,XD_ROWS),letters=lang_now()>LANG_IT?XD_LETTERS:0;
     memset(&m,0,sizeof m);
-    m.kind=XD_TITLE; m.page=page;
+    m.kind=XD_TITLE; m.page=page; m.style=letters;
     snprintf(m.text,sizeof m.text,"%s",page_title(page));
     draw_message(&m);
     for(i=0;i<n;i++) {
         size_t len=strlen(text[i]);
         if(len>=CICFW_ROW_MAX-1) { printf("FAIL too long for a row: %s\n",text[i]); bad=1; }
         memset(&m,0,sizeof m);
-        m.kind=XD_ROW; m.index=i; m.count=n; m.focus=focus; m.page=page; m.style=row_style(page,i);
+        m.kind=XD_ROW; m.index=i; m.count=n; m.focus=focus; m.page=page; m.style=row_style(page,i)|letters;
         snprintf(m.text,sizeof m.text,"%s",text[i]);
         draw_message(&m);
+    }
+    /* The BMW list: Polish without its letters; Russian only on a CIC in Russian. */
+    n=rows_for(1,text,XD_ROWS);
+    for(i=0;i<n;i++) {
+        const char *p;
+        if(lang_choice==LANG_RU && strstr(text[i],"\xd0")) { printf("FAIL Russian in the BMW list: %s\n",text[i]); bad=1; }
+        for(p=text[i];lang_choice==LANG_PL && *p;p++) if((unsigned char)*p==0xc4 || (unsigned char)*p==0xc5) { printf("FAIL letters in the BMW list: %s\n",text[i]); bad=1; }
     }
     snprintf(path,sizeof path,"%s/%s-%d-%u.ppm",folder?folder:"",name,wide,lang_choice);
     bad|=draw_now(folder?path:NULL);
