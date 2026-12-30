@@ -27,7 +27,7 @@ static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
  unsigned char *r,unsigned *n,unsigned *nrc,unsigned ms)
 {
     int value;
-    (void)ctx;(void)len;(void)nrc;(void)ms;
+    (void)ctx;(void)nrc;(void)ms;
     memset(r,0,512);
     if(q[0]==0x1a) {
         r[0]=0x5a;r[1]=0x80;
@@ -36,11 +36,18 @@ static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
         return 0;
     }
     if(q[0]==0x18) { memcpy(r,"\x58\0",2);*n=2;return 0; }
-    if(q[0]==0x31) {
-        assert(addr==0x29 && q[1]==0x20);
+    assert(q[0]!=0x31);                 /* the DSC job does nothing on this car */
+    if(q[0]==0x2e) {
+        assert(addr==0x19 && len==8 && q[1]==0xf0 && q[2]==0x16);
         writes++;
-        passive=q[2];
-        r[0]=0x71;r[1]=0x20;r[2]=q[2];*n=3;
+        passive=q[3];
+        memcpy(r,"\x6e\xf0\x16",3);*n=3;
+        return 0;
+    }
+    if(q[0]==0x22 && q[2]==0x12) {
+        memcpy(r,"\x62\x40\x12\0\xff\0\x4e\x20\x4e\x20",10);
+        if(passive) { r[3]=r[5]=1;r[7]=0x10; }
+        *n=10;
         return 0;
     }
     assert(addr==0x19 && q[0]==0x22 && q[1]==0x40 && q[2]>=2 && q[2]<=4);
@@ -95,11 +102,13 @@ int main(void)
     assert(!start(&h,&self));
     assert(wait_for("ECU=29 req=1802FFFF",0));
     choose(NULL,TOGGLE);
+    assert(confirm_bench);
+    choose(NULL,4);
     assert(wait_for("Torque after: VTG=1230 xDrive=off target=0 actual=0 clutch=02 speed=0",0));
-    assert(has("Torque before: VTG=1230 xDrive=unknown target=100 actual=100 clutch=02 speed=0"));
+    assert(has("Torque before: VTG=1230 xDrive=on target=100 actual=100 clutch=02 speed=0"));
     assert(writes==1 && passive==1);
     choose(NULL,VTG);
-    assert(wait_for("Torque live: VTG=1230 xDrive=off target=0 actual=0 clutch=02 speed=60",60));
+    assert(wait_for("Torque live: VTG=1230 xDrive=off target=0 actual=0 clutch=02 speed=6.0",60));
     assert(writes==1);
     assert(rows(NULL,list,32)>6);
     assert(!strcmp(list[2],"VTG: LMV_84 1230") && !strcmp(list[7],"Par real: 0 Nm"));
@@ -111,6 +120,10 @@ int main(void)
     event(NULL,CICFW_MOD_EV_VISIBILITY,1,NULL);
     assert(wait_for("Torque live",60));
     choose(NULL,0);
+    forget();
+    choose(NULL,TOGGLE);
+    assert(wait_for("Torque after: VTG=1230 xDrive=on target=100 actual=100",0));
+    assert(writes==2 && !passive);
     choose(NULL,LANGUAGE);
     stop(self); /* a change is saved even when leaving at once */
     assert(load_language()==LANG_EN);

@@ -81,6 +81,20 @@ int main(void)
     assert(ui_focus==LANGUAGE);
     for(i=1;i<=LANGS;i++) { key(CICFW_KEY_PUSH); assert(lang_choice==(unsigned)i%LANGS && (dirty&SAVE_LANGUAGE)); }
     current.fault_count=2; speed=0; speed_time=time(NULL);
+    /* LMV_84: the question starts on Cancel; a double push does not confirm. */
+    current.dsc_id=0xbca; current.transfer_id=0x1230; current.lmv=1; ui_focus=TOGGLE;
+    key(CICFW_KEY_PUSH);
+    assert(confirm_bench && ui_page==XD_CONFIRM && ui_focus==0 && row_style(XD_CONFIRM,4)==XD_DANGER);
+    key(CICFW_KEY_PUSH);
+    assert(!confirm_bench && !check_off && !bench_ok && ui_page==XD_MAIN);
+    ui_focus=TOGGLE; key(CICFW_KEY_PUSH); key(CICFW_KEY_BACK);
+    assert(!confirm_bench && !check_off && !left);
+    /* Raised by the worker while the main page is open: the next push still cancels. */
+    ui_focus=FAULTS; confirm_bench=1; key(CICFW_KEY_PUSH);
+    assert(!confirm_bench && !bench_ok && !fault_page);
+    ui_focus=TOGGLE; key(CICFW_KEY_PUSH); key(CICFW_KEY_CW); key(CICFW_KEY_PUSH);
+    assert(!confirm_bench && bench_ok && check_off && busy);
+    check_off=bench_ok=busy=again=0; current.dsc_id=current.transfer_id=0; ui_page=XD_MAIN; ui_focus=0;
     fault_page=1;
     key(CICFW_KEY_CW); key(CICFW_KEY_CW);
     assert(ui_page==XD_FAULT && ui_focus==2 && row_style(XD_FAULT,2)==XD_DANGER);

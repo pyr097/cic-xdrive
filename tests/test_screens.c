@@ -52,27 +52,33 @@ int main(int argc,char **argv)
     if(argc>1) folder=argv[1];
     initialized=1;
     /* Controllers that cannot be switched: the two rows do nothing, but a startup request can be taken back. */
-    current.dsc_id=0xf1060; current.uds=1; current.lmv=1;
+    current.dsc_id=0xf9999; current.uds=1; current.lmv=-1;
     choose(NULL,TOGGLE); assert(!check_off && !check_on && !busy);
     choose(NULL,AUTO); assert(!automatic && !check_off && !busy);
     automatic=check_off=1; choose(NULL,AUTO); assert(!automatic);
-    check_off=busy=dirty=0; current.dsc_id=0xf1860;
+    check_off=busy=dirty=again=0; current.dsc_id=0xf1860; current.lmv=1;
     choose(NULL,TOGGLE); assert(check_off && busy);
-    check_off=busy=waiting_for_zero=0;
+    check_off=busy=waiting_for_zero=again=0;
     for(size=0;size<2;size++) {
         wide=size?800:1280;
         draw_size(wide);
         for(lang_choice=LANG_AUTO;lang_choice<LANGS;lang_choice++) {
             memset(&current,0,sizeof current);
             speed=0; speed_time=time(NULL);
-            busy=details=fault_page=confirm_clear=check_off=0;
+            busy=details=fault_page=confirm_clear=confirm_bench=check_off=0; notice=LMV_NONE;
             result=CLEAR_NONE;
-            current.dsc_id=0xbca; current.lmv=1; current.fault_count=0; current.vtg.faults=0; current.clutch=2;
+            current.dsc_id=0xbca; current.transfer_id=0x950; current.lmv=1; current.fault_count=0; current.vtg.faults=0; current.clutch=2;
             shot("main",XD_MAIN,2);
             shot("language",XD_MAIN,LANGUAGE);
-            current.uds=1; current.dsc_id=0xf1060; shot("no-switch",XD_MAIN,2);
-            current.uds=0; current.dsc_id=0xbca;
-            current.lmv=0; check_off=automatic=save_error=1; speed=42;
+            current.uds=1; current.dsc_id=0xf9999; current.transfer_id=0; current.lmv=-1; shot("no-switch",XD_MAIN,2);
+            current.uds=0; current.dsc_id=0xbca; current.lmv=1; current.transfer_id=0x950;
+            check_off=1; speed=423; shot("cancel",XD_MAIN,2); check_off=0; speed=0;
+            last_nrc=0x22;
+            for(i=LMV_STOPPED;i<=LMV_UNVERIFIED;i++) { notice=i; shot(i==LMV_REJECTED?"rejected":"notice",XD_MAIN,2); }
+            notice=LMV_NONE; current.transfer_id=0x1230;
+            shot("main-lmv84",XD_MAIN,2);
+            confirm_bench=1; shot("bench",XD_CONFIRM,0); confirm_bench=0; current.transfer_id=0x950;
+            current.lmv=0; check_off=automatic=save_error=1; speed=420;
             shot("waiting",XD_MAIN,2);
             save_error=0; shot("disabled",XD_MAIN,2);
             check_off=automatic=save_error=0; speed=0;
@@ -82,7 +88,7 @@ int main(int argc,char **argv)
             shot("faults",XD_FAULT,1);
             shot("faults-end",XD_FAULT,16);
             busy=1; shot("faults-busy",XD_FAULT,1); busy=0;
-            speed=20; shot("faults-moving",XD_FAULT,2); speed=0;
+            speed=200; shot("faults-moving",XD_FAULT,2); speed=0;
             for(i=CLEAR_WORKING;i<=CLEAR_NO_REPORT;i++) { result=i; if(i==CLEAR_DONE) current.fault_count=0; shot(i==CLEAR_DONE?"faults-cleared":"faults-result",XD_FAULT,1); current.fault_count=14; }
             result=CLEAR_NONE;
             confirm_clear=1; shot("confirm",XD_CONFIRM,0); confirm_clear=fault_page=0;

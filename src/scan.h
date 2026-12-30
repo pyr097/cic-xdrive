@@ -61,6 +61,21 @@ static int read_clutch_84(BdTransport *t,Logger log)
     return r[4]*16+r[3];
 }
 
+/* Torque request of the LMV_84 test bench mode, 1/8 Nm with 2500 Nm as zero: 0 and -2 (clutch open). */
+#define BENCH_ZERO 0x4e20u
+#define BENCH_OPEN 0x4e10u
+
+/* STATUS_PRUEFSTAND: 1 = normal control, 0 = bench mode with the clutch open, -1 = unknown. */
+static int read_bench_84(BdTransport *t,Logger log)
+{
+    static const unsigned char q[]={0x22,0x40,0x12};
+    unsigned char r[512];
+    int n=request(t,log,0x19,q,sizeof q,r);
+    if(n!=10 || memcmp(r,"\x62\x40\x12",3)) return -1;
+    if(r[3]==0) return 1;
+    return r[3]==1 && word(r+6)==BENCH_OPEN ? 0 : -1;
+}
+
 /* Requested and actual front axle torque; a value without an answer is left invalid. */
 static void read_torque(BdTransport *t,Logger log,Snapshot *s)
 {
@@ -117,18 +132,6 @@ static void read_vtg(BdTransport *t, Logger log, Snapshot *s,int uds)
     }
 }
 
-/* DSC units with LMV_FUNKTION (DB E1) in their diagnosis file. */
-static int lmv_dsc(unsigned long id)
-{
-    return id==0xf1620 || id==0xf1860 || id==0xf1bd0 || id==0xf2510 || id==0xf2850;
-}
-
-/* These also answer the state (22 DB E1), but are not switched: 0F1060 (F10, F11). */
-static int lmv_readable(unsigned long id)
-{
-    return lmv_dsc(id) || id==0xf1060;
-}
-
 static void scan(BdTransport *t, Logger log, Snapshot *s,int details)
 {
     static const unsigned char lmv[]={0x22,0xdb,0xe1}, clutch[]={0x21,1};
@@ -155,7 +158,7 @@ static void scan(BdTransport *t, Logger log, Snapshot *s,int details)
     vg=identify(t,log,0x19,uds);
     if(!id && !vg) { uds=0; vg=identify(t,log,0x19,0); }
     s->transfer_id=vg;
-    if(uds && lmv_readable(id)) {
+    if(uds && id) {        /* any DSC may have the function: its answer decides */
         n=request(t,log,0x29,lmv,sizeof lmv,r);
         if(n==4 && !memcmp(r,"\x62\xdb\xe1",3) && r[3]<=1) {
             s->lmv=r[3];
@@ -165,7 +168,10 @@ static void scan(BdTransport *t, Logger log, Snapshot *s,int details)
         if(n>=3 && r[0]==0x61 && r[1]==1) {
             s->clutch=r[2];
         }
-    } else if(!uds && vg==0x1230 && !details) s->clutch=read_clutch_84(t,log);
+    } else if(!uds && vg==0x1230) {
+        if(!details) s->clutch=read_clutch_84(t,log);
+        s->lmv=read_bench_84(t,log);
+    }
     if(details) read_vtg(t,log,s,uds);
     if(!id) goto done;
     n=request(t,log,0x29,uds?BD_REQ_UDS_DTC:BD_REQ_KWP_DTC,uds?3:4,r);

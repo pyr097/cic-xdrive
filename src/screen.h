@@ -56,6 +56,34 @@ static const char *drive_label(void)
                 "Lezen...","A ler...","Odczyt...","Чтение..."):DASH;
 }
 
+enum Toggle { DO_DISABLE, DO_ENABLE, DO_CANCEL, DO_NOTHING };
+
+/* The button follows the state of the car, not the last request. */
+static enum Toggle toggle_action(void)
+{
+    if(check_on || (check_off && current.lmv!=0)) return DO_CANCEL;
+    if(current.dsc_id && !switchable(&current)) return DO_NOTHING;
+    return current.lmv==0 || (forced && current.lmv!=1) ? DO_ENABLE : DO_DISABLE;
+}
+
+static const char *toggle_label(void)
+{
+    switch(toggle_action()) {
+    case DO_ENABLE: return T("Enable xDrive","Activar xDrive",
+                "xDrive aktivieren","Activer xDrive","Attiva xDrive",
+                "xDrive inschakelen","Ativar xDrive","Włącz xDrive","Включить xDrive");
+    case DO_CANCEL: return T("Cancel change","Cancelar cambio",
+                "Änderung abbrechen","Annuler le changement","Annulla modifica",
+                "Wijziging annuleren","Cancelar alteração","Anuluj zmianę","Отменить изменение");
+    case DO_NOTHING: return T("Switching: not on this car","Cambio: no en este coche",
+                "Schalten: nicht bei diesem Auto","Bascule : pas sur cette voiture","Commutazione: non su questa auto",
+                "Schakelen: niet op deze auto","Comutação: não neste carro","Przełączanie: nie w tym aucie","Переключение: не в этой машине");
+    default: return T("Disable xDrive","Desactivar xDrive",
+                "xDrive deaktivieren","Désactiver xDrive","Disattiva xDrive",
+                "xDrive uitschakelen","Desativar xDrive","Wyłącz xDrive","Отключить xDrive");
+    }
+}
+
 static const char *service_label(void)
 {
     switch(result) {
@@ -87,16 +115,11 @@ static const char *service_label(void)
     }
 }
 
-/* The car was identified, but its controllers are not ones that can be switched (F10/F11 and others). */
-static int no_switch(void)
-{
-    return current.dsc_id && !lmv_supported(&current) && !dxc_supported(&current);
-}
-
 /* bmw: for the BMW list, see lang.h. */
 static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
 {
     int n=0,i;
+    char at[24];
     unsigned long id;
     const Vtg *v=&current.vtg;
     time_t now=time(NULL);
@@ -105,7 +128,23 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
 #define ROW(...) do { if(n<max) snprintf(out[n++],CICFW_ROW_MAX,__VA_ARGS__); } while(0)
 #define FIELD(k,label,fmt) do { if(v->valid&(1u<<(k))) { ROW("%s: " fmt,label,v->value[k]); } else { ROW("%s: " DASH,label); } } while(0)
 #define FLAG(k,label) ROW("%s: %s",label,!(v->valid&(1u<<(k)))?DASH:(v->value[k]?T("Yes","Sí","Ja","Oui","Sì", "Ja","Sim","Tak","Да"):T("No","No","Nein","Non","No", "Nee","Não","Nie","Нет")))
-    if(confirm_clear) {
+    if(confirm_bench) {
+        ROW("%s",T("Cancel","Cancelar",
+                "Abbrechen","Annuler","Annulla",
+                "Annuleren","Cancelar","Anuluj","Отмена"));
+        ROW("%s",T("Test bench mode of the transfer case","Modo banco de pruebas de la caja",
+                "Prüfstandsmodus des Verteilergetriebes","Mode banc d'essai de la boîte de transfert","Modalità banco prova del ripartitore",
+                "Testbankmodus van de verdeelbak","Modo de banco de ensaio da caixa","Tryb hamowni skrzyni rozdzielczej","Стендовый режим раздатки"));
+        ROW("%s",T("Workshop function, untested","Función de taller, sin probar",
+                "Werkstattfunktion, nicht erprobt","Fonction d'atelier, non testée","Funzione da officina, non provata",
+                "Werkplaatsfunctie, niet getest","Função de oficina, não testada","Funkcja warsztatowa, nieprzetestowana","Сервисная функция, не проверена"));
+        ROW("%s",T("Closed area only, never on public roads","Solo en recinto cerrado, nunca en vía pública",
+                "Nur auf abgesperrtem Gelände, nie auf der Straße","Terrain fermé uniquement, jamais sur route","Solo in area chiusa, mai su strada",
+                "Alleen op afgesloten terrein, nooit op de weg","Só em recinto fechado, nunca na estrada","Tylko na zamkniętym terenie, nigdy na drodze","Закрытая площадка, не дорога"));
+        ROW("%s",T("Open the clutch","Abrir embrague",
+                "Kupplung öffnen","Ouvrir l'embrayage","Apri la frizione",
+                "Koppeling openen","Abrir a embraiagem","Otwórz sprzęgło","Открыть муфту"));
+    } else if(confirm_clear) {
         ROW("%s",T("Cancel","Cancelar",
                 "Abbrechen","Annuler","Annulla",
                 "Annuleren","Cancelar","Anuluj","Отмена"));
@@ -156,24 +195,17 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
             ROW("%s: " DASH,T("Speed","Velocidad",
                 "Geschwindigkeit","Vitesse","Velocità",
                 "Snelheid","Velocidade","Prędkość","Скорость"));
-        else ROW("%s: %d",T("Speed","Velocidad",
+        else ROW("%s: %s km/h",T("Speed","Velocidad",
                 "Geschwindigkeit","Vitesse","Velocità",
-                "Snelheid","Velocidade","Prędkość","Скорость"),speed);
-        if(no_switch()) ROW("%s",T("Switching: not on this car","Cambio: no en este coche",
-                "Schalten: nicht bei diesem Auto","Bascule : pas sur cette voiture","Commutazione: non su questa auto",
-                "Schakelen: niet op deze auto","Comutação: não neste carro","Przełączanie: nie w tym aucie","Переключение: не в этой машине"));
-        else ROW("%s",(check_off || current.lmv==0)?T("Enable xDrive","Activar xDrive",
-                "xDrive aktivieren","Activer xDrive","Attiva xDrive",
-                "xDrive inschakelen","Ativar xDrive","Włącz xDrive","Включить xDrive"):T("Disable xDrive","Desactivar xDrive",
-                "xDrive deaktivieren","Désactiver xDrive","Disattiva xDrive",
-                "xDrive uitschakelen","Desativar xDrive","Wyłącz xDrive","Отключить xDrive"));
+                "Snelheid","Velocidade","Prędkość","Скорость"),speed_text(at,sizeof at,speed));
+        ROW("%s",toggle_label());
         /* Still shown as on when it was set before, so that it can be turned off. */
         ROW("%s: %s",T("Disable at startup","Desactivar al arrancar",
                 "Beim Start deaktivieren","Désactiver au démarrage","Disattiva all'avvio",
                 "Uitschakelen bij start","Desativar no arranque","Wyłącz przy starcie","Отключать при запуске"),
                 automatic?T("on","activado","an","actif","attivo",
                 "aan","ligado","wł.","вкл."):
-                no_switch()?T("not available","no disponible","nicht verfügbar","indisponible","non disponibile",
+                !auto_allowed(&current)?T("not available","no disponible","nicht verfügbar","indisponible","non disponibile",
                 "niet beschikbaar","indisponível","niedostępne","недоступно"):
                 T("off","desactivado","aus","inactif","spento",
                 "uit","desligado","wył.","выкл."));
@@ -188,9 +220,21 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
                 "VTG-gegevens","Dados VTG","Dane VTG","Данные VTG"));
         ROW("%s: %s",T("Language","Idioma","Sprache","Langue","Lingua",
                 "Taal","Idioma","Język","Язык"),bmw_list && lang_choice==LANG_RU && lang_now()!=LANG_RU?"Russian":lang_names[lang_choice%LANGS]);
-        if((check_off || check_on) && !no_switch() && !stopped(now)) ROW("%s",T("Waiting for zero speed","Esperando velocidad cero",
+        if((check_off || check_on) && !stopped(now)) ROW("%s",T("Waiting for zero speed","Esperando velocidad cero",
                 "Warten auf Stillstand","En attente de l'arrêt","In attesa di arresto",
                 "Wachten op stilstand","À espera de velocidade zero","Czekam na zatrzymanie","Ожидание остановки"));
+        else if(notice==LMV_REJECTED) ROW("%s (%02X)",T("Rejected by the car","Rechazado por el coche",
+                "Vom Auto abgelehnt","Refusé par la voiture","Rifiutato dall'auto",
+                "Geweigerd door de auto","Recusado pelo carro","Odrzucone przez auto","Отклонено машиной"),last_nrc);
+        else if(notice==LMV_UNVERIFIED) ROW("%s",T("Change not confirmed","Cambio sin confirmar",
+                "Änderung nicht bestätigt","Changement non confirmé","Modifica non confermata",
+                "Wijziging niet bevestigd","Alteração não confirmada","Zmiana niepotwierdzona","Изменение не подтверждено"));
+        else if(notice==LMV_FAILED) ROW("%s",T("No answer from the car","El coche no responde",
+                "Keine Antwort vom Auto","Pas de réponse de la voiture","Nessuna risposta dall'auto",
+                "Geen antwoord van de auto","Sem resposta do carro","Brak odpowiedzi auta","Нет ответа от машины"));
+        else if(notice==LMV_STOPPED) ROW("%s",T("Zero speed required","Se requiere velocidad cero",
+                "Nur im Stillstand","À l'arrêt seulement","Solo a veicolo fermo",
+                "Alleen bij stilstand","Só com o carro parado","Tylko na postoju","Только на стоянке"));
         if(save_error) ROW("%s",T("Save failed","Error al guardar",
                 "Speichern fehlgeschlagen","Échec de l'enregistrement","Salvataggio non riuscito",
                 "Bewaren mislukt","Falha ao guardar","Nie udało się zapisać","Не удалось сохранить"));

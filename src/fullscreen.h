@@ -43,7 +43,7 @@ static int page_now(void)
 {
     int p;
     pthread_mutex_lock(&state_lock);
-    p=confirm_clear?XD_CONFIRM:fault_page?XD_FAULT:details?XD_VTG:XD_MAIN;
+    p=confirm_clear || confirm_bench?XD_CONFIRM:fault_page?XD_FAULT:details?XD_VTG:XD_MAIN;
     pthread_mutex_unlock(&state_lock);
     return p;
 }

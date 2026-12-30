@@ -12,8 +12,8 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 ## What's new:
 
-This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.3.
-The current build is **0.8.3 Release 2** (version 0.8.3.2). Compared with the original:
+This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.5.
+The current build is **0.8.5 Release 1** (version 0.8.5.1). Compared with the original:
 
 **Look**
 
@@ -29,9 +29,18 @@ The current build is **0.8.3 Release 2** (version 0.8.3.2). Compared with the or
 
 - On a car whose xDrive cannot be switched, the screen says **not on this car** instead of offering a button that does nothing.
 - The menu entry opens the full screen directly, without pressing **Open xDrive** first.
-- **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish.
+- **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, also for the new texts of 0.8.4.
 - New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
-- On the confirmation page the controller goes straight from **Cancel** to **Confirm clear**. It always starts on Cancel.
+- On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
+
+**From the original 0.8.4 and 0.8.5**
+
+- **Speed is right again.** It was read as ten times the real one, and above 40 km/h it was a dash. Zero was always right.
+- The button follows the real state of the car, and reads **Cancel change** while a change is pending.
+- If the car does not take a change, the screen says why, with the code of the controller.
+- F10 and F11 (DSC `0F1060`) can be switched, and so can other F series cars whose DSC has the function.
+- X1 E84 and X5 E70 40d (transfer case LMV_84) are switched through the transfer case. [Read this first](#lmv_84-x1-e84-and-x5-e70-40d).
+- Pressing the button while the app is reading the car is no longer forgotten.
 
 **Building**
 
@@ -39,15 +48,16 @@ The current build is **0.8.3 Release 2** (version 0.8.3.2). Compared with the or
 - It builds on its own, without the CFW source next to it.
 - Repeated builds are much faster, because the graphics library is compiled only once.
 
-What the app sends to the car, and when, is the same as in the original (0.8.3). This fork has been tested on a PC only, not yet in a car.
+What the app sends to the car, and when, is the same as in the original (0.8.5). This fork has been tested on a PC only, not yet in a car.
 
 ## Which cars can do what
 
 | Your car's controller | State shown | Switching off and on |
 | --- | --- | --- |
-| F series DSC `0F1620`, `0F1860`, `0F1BD0`, `0F2510`, `0F2850` | yes | yes |
-| F10 / F11, DSC `0F1060` | yes | **no** |
-| E series DXC `0BC1`, `0BC5`, `0BC8`, `0BC9`, `0BCA` with a transfer case | yes | yes |
+| F series DSC `0F1060` (F10, F11), `0F1620`, `0F1860`, `0F1BD0`, `0F2510`, `0F2850` | yes | yes |
+| Any other F series DSC that answers the state, in a car with a transfer case | yes | yes |
+| E series DXC `0BC1`, `0BC5`, `0BC8`, `0BC9`, `0BCA` with transfer case VGSG70 or VGSG90 | yes | yes |
+| E series with transfer case LMV_84 (X1 E84, X5 E70 40d) | yes | [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d) only, asked every time, not at startup |
 | Any other | as far as the unit gives it | **no** |
 
 Where switching is not possible, the row reads **Switching: not on this car** and **Disable at startup** reads **not available**.
@@ -57,7 +67,7 @@ The controller found is shown on the **VTG details** page. **No car has confirme
 
 ## Highlights
 
-- **xDrive off and on** on [the cars that can](#which-cars-can-do-what), for the current ignition cycle, only at zero speed, and read back or confirmed by the controller.
+- **xDrive off and on** on [the cars that can](#which-cars-can-do-what), for the current ignition cycle, only at zero speed, and read back or confirmed by the controller. The LMV_84 is [different](#lmv_84-x1-e84-and-x5-e70-40d).
 - **Disable at startup** applies it again on every start.
 - **Live torque** of the transfer case, requested and actual, also while driving.
 - **Transfer case readings**: clutch, actuator, temperatures, loads and supply voltages, as far as the unit gives them.
@@ -77,32 +87,50 @@ The controller found is shown on the **VTG details** page. **No car has confirme
 | --- | --- |
 | **xDrive** | **Enabled** or **Disabled** as the controller reports it. On VGSG70 and VGSG90 it is the clutch state until the first change. |
 | **Speed** | From the CIC. A dash replaces a missing or expired sample. |
-| **Disable xDrive** / **Enable xDrive** | One button with the action that applies now. It is written at zero speed and verified. While a disable is active the app repeats it every minute until you press Enable. |
-| **Disable at startup** | Every start disables xDrive, beginning right away when it is switched on. |
+| **Disable xDrive** / **Enable xDrive** | One button that follows the state of the car. The change is written at zero speed and verified. While one is pending the button reads **Cancel change**. A rejected change is not repeated, and one without an answer is tried three times. Once xDrive is disabled, the app disables it again if the car turns it back on. Not with the LMV_84. |
+| **Disable at startup** | Every start disables xDrive, beginning right away when it is switched on. Not available with the LMV_84. |
 | **Faults** | Number of codes in the DSC. Opens the fault list and the clearing. |
 | **VTG details** | Opens the transfer case page and requests a full reading. |
 | **Language** | Auto, English, Español, Deutsch, Français, Italiano, Nederlands, Português, Polski, Русский. Each press goes to the next one. |
 
-**Waiting for zero speed** appears below while a change is pending and the car is moving.
+**Waiting for zero speed** appears below while a change is pending and the car is moving. If the car does not take a change, the
+same line says **Rejected by the car** with the code of the controller, **Change not confirmed** or **No answer from the car**.
 
-The controllers are read once at start. The app keeps scanning every 60 seconds only while xDrive is disabled, a disable was
-pressed or **Disable at startup** is on. Only ignition on (KL15) is needed; the engine can stay off. A missing, expired or nonzero
+![Main page after a rejected change](docs/images/rejected.png)
+
+The controllers are read once at start. The app keeps scanning every 60 seconds only while xDrive is disabled, a change is
+pending or **Disable at startup** is on. Only ignition on (KL15) is needed; the engine can stay off. A missing, expired or nonzero
 speed sample, or an active speed lock, defers every write.
 
 ## Disabling xDrive
 
 > **No car has confirmed the disconnect yet.** The requests are the ones of the BMW diagnosis files, but so far no owner has reported a car that drives with two wheels after them. Look at the row **xDrive** and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
 
-The change lasts for the current ignition cycle only. The controller drops it when the ignition goes off, so **Disable at startup** applies it again on each start.
+With the DSC functions (all but the LMV_84) the change lasts for the current ignition cycle only. The controller drops it when the ignition goes off, so **Disable at startup** applies it again on each start.
 
 | Series | Controller | Request | Confirmation |
 | --- | --- | --- | --- |
-| F | DSC `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850` | UDS `2E DB E1 00` off, `01` on (`LMV_FUNKTION`) | Read back `22 DB E1` |
-| E | DXC `0BC1` · `0BC5` · `0BC8` · `0BC9` · `0BCA` with a transfer case | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
+| F | DSC `0F1060` · `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850`, and any other that answers `22 DB E1` in a car with a transfer case | UDS `2E DB E1 00` off, `01` on (`LMV_FUNKTION`) | Read back `22 DB E1` |
+| E with VGSG70 or VGSG90 | DXC `0BC1` · `0BC5` · `0BC8` · `0BC9` · `0BCA` | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
+| E with LMV_84 (`1230`: E84, E70 40d) | Transfer case `0x19` | `2E F0 16 01 FF 01 4E 10` clutch open, `2E F0 16 00 FF 00 4E 20` normal (`STEUERN_PRUEFSTAND`) | Read back `22 40 12` |
 
-On the DSC `0F1060` (F10, F11) the plugin shows the state but does not change it.
+If the car has none of these functions, the row reads **Switching: not on this car**.
 
-After a verified change the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line for the change itself. The CFW log keeps the answer to every write, also the rejected ones with their code. On E-series cars the plugin remembers the confirmed state for the session, because the controller has no read job for it.
+After a verified change through the DSC the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line for a change that worked. The CFW log keeps the answer to every write, also the rejected ones with their code. On cars with a VGSG the plugin remembers the confirmed state for the session, because the controller has no read job for it.
+
+### LMV_84: X1 E84 and X5 E70 40d
+
+On these cars the transfer case controls its own clutch and ignores the request to the DSC. The app uses the **test bench mode** of
+the transfer case instead, a workshop function that keeps the clutch open. The normal control of the front axle stops while it is on.
+**It has not been tested on a car.**
+
+![Question before the test bench mode](docs/images/lmv84-confirm.png)
+
+- Use it in a closed area only, never on public roads.
+- It asks for a confirmation every time, only at zero speed, and never runs at startup.
+- If the state cannot be read back, the app sends the normal mode again.
+- Press **Enable xDrive** before you leave the area. Whether the mode ends with the ignition is not documented.
+- The DSC faults are not cleared after the change.
 
 ## DSC fault codes
 
@@ -131,7 +159,7 @@ Turn the controller to move through the cards.
 
 Select **Refresh** to request a new reading or **Back** to return. Each scheduled scan also updates the page while it is open.
 
-| Reading | VGSG70 and VGSG90 | LMV_84 (E84) | LMV_01 |
+| Reading | VGSG70 and VGSG90 | LMV_84 (E84, E70 40d) | LMV_01 |
 | --- | --- | --- | --- |
 | Controller identification | VTG and DSC | VTG and DSC | VTG and DSC |
 | Torque | Requested and actual, Nm | Requested and actual, Nm | Requested and actual, Nm, with signal qualifiers |
@@ -222,7 +250,7 @@ The worker identifies the DSC and transfer case before choosing a decoder. The c
 | Protocol | Controller identifiers | Reading |
 | --- | --- | --- |
 | KWP | VGSG90 `0950` · VGSG70 `0D60` | Clutch state and fault from `STATUS_KUPPLUNG` |
-| UDS | DSC `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850` | LMV function activation flag |
+| UDS | DSC `0F1060` · `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850` | LMV function activation flag |
 
 For example, the VGSG response byte `0x02` produces **Ready** and **No fault** on the detail page. The low nibble describes readiness and the high nibble describes the clutch fault. The DSC fault count comes from a separate request.
 

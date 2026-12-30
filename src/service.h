@@ -1,3 +1,5 @@
+#include <time.h>
+
 /* A clear is an explicit, one-shot service operation on the DSC alone.
  * The polling loop never submits this job. */
 enum ClearResult {
@@ -67,9 +69,18 @@ enum LmvResult {
     LMV_UNVERIFIED, LMV_UNSUPPORTED
 };
 
+static unsigned last_nrc;            /* code of the last rejected write */
+
+/* DSC units with LMV_FUNKTION (DB E1) in their diagnosis file. */
+static int lmv_dsc(unsigned long id)
+{
+    return id==0xf1060 || id==0xf1620 || id==0xf1860 || id==0xf1bd0 || id==0xf2510 || id==0xf2850;
+}
+
 static int lmv_supported(const Snapshot *s)
 {
-    return s->uds && lmv_dsc(s->dsc_id);
+    /* An unlisted DSC counts when it answers the state and the car has a transfer case. */
+    return s->uds && (lmv_dsc(s->dsc_id) || (s->dsc_id && s->transfer_id && s->lmv>=0));
 }
 
 static enum LmvResult lmv_write(BdTransport *t,Logger log,const Snapshot *s,int want,
@@ -92,7 +103,7 @@ static enum LmvResult lmv_write(BdTransport *t,Logger log,const Snapshot *s,int 
     log(want?"DSC LMV enable":"DSC LMV disable");
     rc=t->query(t->ctx,0x29,q,sizeof q,r,&size,&nrc,3000);
     log_reply(log,0x29,q,sizeof q,rc,nrc,r,size);
-    if(rc==1) { result=LMV_REJECTED; goto out; }
+    if(rc==1) { last_nrc=nrc; result=LMV_REJECTED; goto out; }
     if(rc || size!=3 || memcmp(r,"\x6e\xdb\xe1",3)) goto out;
     n=request(t,log,0x29,read,sizeof read,r);
     if(n==4 && !memcmp(r,"\x62\xdb\xe1",3) && r[3]<=1) {
@@ -109,7 +120,7 @@ out:
  * The reply 71 20 <state> carries the state; there is no separate read job. */
 static int dxc_supported(const Snapshot *s)
 {
-    return !s->uds && s->transfer_id && (s->dsc_id==0xbc1 || s->dsc_id==0xbc5 ||
+    return !s->uds && s->transfer_id && s->transfer_id!=0x1230 && (s->dsc_id==0xbc1 || s->dsc_id==0xbc5 ||
         s->dsc_id==0xbc8 || s->dsc_id==0xbc9 || s->dsc_id==0xbca);
 }
 
@@ -130,11 +141,83 @@ static enum LmvResult dxc_write(BdTransport *t,Logger log,const Snapshot *s,int 
     log(want?"DXC clutch active":"DXC clutch passive");
     rc=t->query(t->ctx,0x29,q,sizeof q,r,&size,&nrc,3000);
     log_reply(log,0x29,q,sizeof q,rc,nrc,r,size);
-    if(rc==1) { result=LMV_REJECTED; goto out; }
+    if(rc==1) { last_nrc=nrc; result=LMV_REJECTED; goto out; }
     if(rc || size<3 || r[0]!=0x71 || r[1]!=0x20) goto out;
     if(r[2]==q[2]) { *now=want; result=LMV_OK; }
     else result=LMV_UNVERIFIED;
 out:
     t->close(t->ctx);
     return result;
+}
+
+/* LMV_84 (E84, E70 40d) drives the clutch itself and ignores the DSC job. Its own
+ * job is STEUERN_PRUEFSTAND, a test bench mode with a fixed torque request:
+ * 2E F0 16 <mode> <coding, FF = of the car> <engine> <torque>, state in 22 40 12. */
+static int bench_supported(const Snapshot *s)
+{
+    return !s->uds && s->transfer_id==0x1230;
+}
+
+static int bench_send(BdTransport *t,Logger log,int on,unsigned *nrc)
+{
+    unsigned char q[8]={0x2e,0xf0,0x16,0,0xff,0,BENCH_ZERO>>8,BENCH_ZERO&255},r[512];
+    unsigned size=0;
+    int rc;
+    if(!on) { q[3]=q[5]=1; q[6]=BENCH_OPEN>>8; q[7]=BENCH_OPEN&255; }
+    log(on?"LMV_84 bench mode off":"LMV_84 bench mode, clutch open");
+    *nrc=0;
+    rc=t->query(t->ctx,0x19,q,sizeof q,r,&size,nrc,3000);
+    log_reply(log,0x19,q,sizeof q,rc,*nrc,r,size);
+    if(rc==1) return 1;
+    return rc || size!=3 || memcmp(r,"\x6e\xf0\x16",3) ? -1 : 0;
+}
+
+/* The state follows the command after a moment. */
+static int bench_state(BdTransport *t,Logger log,int want)
+{
+    struct timespec pause={0,300000000};
+    int i,state=-1;
+    for(i=0;i<3 && state!=want;i++) {
+        nanosleep(&pause,NULL);
+        state=read_bench_84(t,log);
+    }
+    return state;
+}
+
+static enum LmvResult bench_write(BdTransport *t,Logger log,const Snapshot *s,int want,
+    int (*stationary)(void),int *now)
+{
+    unsigned nrc;
+    int rc;
+    enum LmvResult result=LMV_FAILED;
+    *now=s->lmv;
+    if(!bench_supported(s) || (want!=0 && want!=1)) return LMV_UNSUPPORTED;
+    if(s->lmv==want) return LMV_SAME;
+    if(!stationary()) return LMV_STOPPED;
+    if(t->open(t->ctx,0)) return LMV_FAILED;
+    if(identify(t,log,0x19,0)!=s->transfer_id) goto out;
+    if(!stationary()) { result=LMV_STOPPED; goto out; }
+    rc=bench_send(t,log,want,&nrc);
+    if(rc==1) { last_nrc=nrc; result=LMV_REJECTED; goto out; }
+    *now=bench_state(t,log,want);
+    if(*now==want) result=LMV_OK;
+    else {
+        if(!rc) result=LMV_UNVERIFIED;
+        /* Never leave a clutch command behind that cannot be confirmed. */
+        if(!want) { bench_send(t,log,1,&nrc); *now=bench_state(t,log,1); }
+    }
+out:
+    t->close(t->ctx);
+    return result;
+}
+
+static int switchable(const Snapshot *s)
+{
+    return lmv_supported(s) || dxc_supported(s) || bench_supported(s);
+}
+
+/* The bench mode is never applied without a confirmation on the screen. */
+static int auto_allowed(const Snapshot *s)
+{
+    return (!s->dsc_id && !s->transfer_id) || lmv_supported(s) || dxc_supported(s);
 }
