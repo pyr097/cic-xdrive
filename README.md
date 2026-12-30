@@ -1,5 +1,8 @@
 # BMW CIC xDrive
 
+> **This version** is made and maintained by [pyr097](https://github.com/pyr097), with Claude. It is based on the
+> [original](https://github.com/josemalm32/cic-xdrive) by josemalm32.
+
 **Switch xDrive off and on, watch the transfer case and clear DSC faults on the original BMW CIC HIGH screen**, driven with the
 iDrive controller. No cable, no laptop, no adapter.
 
