@@ -10,6 +10,9 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 ![xDrive main page](docs/images/main.png)
 
+> [!TIP]
+> **Recommended way to install:** [BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite), a Windows app that makes the USB stick for you. [How](#recommended-bmw-cic-usb-suite)
+
 **More for your CIC:** live engine data and fault codes, Android Auto and CarPlay, [see below](#more-for-your-cic).
 
 > **Changing the state of a safety controller can have consequences for the vehicle.** The xDrive write and the automatic fault
@@ -222,6 +225,23 @@ other CIC.
 
 Needs [CFW](https://github.com/pyr097/cic-plugin-framework) 0.12.0 or later and `REMOTE_HMI` active.
 
+### Recommended: BMW CIC USB Suite
+
+[BMW CIC USB Suite](https://github.com/pyr097/bmw-cic-usb-suite) is a free app for Windows 10 and 11 that makes the stick for you, always with the latest
+version. Nothing to extract, and nothing to install on the PC.
+
+[![USB Suite: CFW with Live Monitor and xDrive](https://raw.githubusercontent.com/pyr097/bmw-cic-usb-suite/main/docs/images/install.png)](https://github.com/pyr097/bmw-cic-usb-suite)
+
+1. **[Download BMW-CIC-USB-Suite.exe](https://github.com/pyr097/bmw-cic-usb-suite/releases/latest/download/BMW-CIC-USB-Suite.exe)** and open it. If Windows says it protected your PC, press
+   **More info > Run anyway**: the app is not signed.
+2. Choose **CFW + Plugins** and leave **xDrive** on. CFW is always included. **Live Monitor** is up to you.
+3. Insert a USB stick, tick the red box and press **Erase and make stick**. **Everything on the stick is erased.**
+4. With the CIC fully started, insert the stick and leave it in until the CIC restarts by itself. Then open **Vehicle information > xDrive**.
+
+To remove only xDrive, use **Settings > CFW** in the car. The **Uninstall** tab of the app removes CFW with all its apps.
+
+### By hand, with the ZIP
+
 1. Install CFW first, if the car does not have it yet: follow the steps of
    [CFW](https://github.com/pyr097/cic-plugin-framework).
 2. Extract the ZIP of the [latest release](https://github.com/pyr097/cic-xdrive/releases/latest) to the root of a FAT32 USB stick and insert it
@@ -229,6 +249,8 @@ Needs [CFW](https://github.com/pyr097/cic-plugin-framework) 0.12.0 or later and 
 3. Open **Settings > CFW** and install or update **xDrive**. It replaces the original xDrive, because both use the same app id.
    **Disable at startup** keeps its setting.
 4. Restart the CIC, then open **Vehicle information > xDrive**. The first read starts on its own.
+
+### Good to know
 
 **Coming from 0.9.1 or 0.9.2 of this fork:** this version has a lower number, because it now follows the number of the
 original. The CFW installer stick never replaces an app with a lower number by itself, so update it in **Settings > CFW**.
