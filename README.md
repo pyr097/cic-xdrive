@@ -16,12 +16,13 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 **More for your CIC:** live engine data and fault codes, Android Auto and CarPlay, [see below](#more-for-your-cic).
 
 > **Changing the state of a safety controller can have consequences for the vehicle.** The xDrive write and the automatic fault
-> clear have not yet been confirmed on a car. You use this plugin at your own risk, and nothing here has been validated by BMW.
+> clear have not yet been confirmed on a car. **While xDrive is off, the warning lights of ABS, DSC and the brakes can come on. Treat ABS
+> and stability control as not working then**, and press **Enable xDrive** again. You use this plugin at your own risk, and nothing here has been validated by BMW.
 
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.5.
-The current build is **0.8.5 Release 1** (version 0.8.5.1). Compared with the original:
+The current build is **0.8.5 Release 2** (version 0.8.5.2). Compared with the original:
 
 **Look**
 
@@ -41,6 +42,14 @@ The current build is **0.8.5 Release 1** (version 0.8.5.1). Compared with the or
 - New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
 
+**New in Release 2**
+
+- **Switching xDrive now reaches the car.** In every version before, also the original, a filter inside the app stopped its own command, and
+  the screen said **No answer from the car**. Found and fixed by [Jpo805](https://github.com/Jpo805). Only the exact commands
+  of the [table below](#disabling-xdrive) are let through.
+- **Check Disable at startup after updating.** If it was on, it had no effect until now. From this version on it really switches xDrive
+  off at every start.
+
 **From the original 0.8.4 and 0.8.5**
 
 - **Speed is right again.** It was read as ten times the real one, and above 40 km/h it was a dash. Zero was always right.
@@ -56,7 +65,7 @@ The current build is **0.8.5 Release 1** (version 0.8.5.1). Compared with the or
 - It builds on its own, without the CFW source next to it.
 - Repeated builds are much faster, because the graphics library is compiled only once.
 
-What the app sends to the car, and when, is the same as in the original (0.8.5). The app is tested on a PC and in a car. Compatibility with other cars and CIC versions comes from the
+The commands to the car are the same as in the original (0.8.5). Unlike there, the ones that switch xDrive are really sent. The app is tested on a PC and in a car. Compatibility with other cars and CIC versions comes from the
 original project.
 Before you switch xDrive off, read [disabling xDrive](#disabling-xdrive).
 
@@ -115,6 +124,10 @@ speed sample, or an active speed lock, defers every write.
 ## Disabling xDrive
 
 > **No car has confirmed the disconnect yet.** The requests are the ones of the BMW diagnosis files, but so far no owner has reported a car that drives with two wheels after them. Look at the row **xDrive** and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
+
+> **Before 0.8.5 Release 2 the command never left the CIC.** Expect it to have an effect now. An owner of an E70 whose DSC took the clutch
+> command `31 20 01` reports that the DSC stored the fault `5DE8`, and that the **ABS, DSC, parking brake and brake lights stayed on** until xDrive
+> was enabled again. Try it for the first time standing still, away from traffic.
 
 With the DSC functions (all but the LMV_84) the change lasts for the current ignition cycle only. The controller drops it when the ignition goes off, so **Disable at startup** applies it again on each start.
 
@@ -347,5 +360,6 @@ See [NOTICE.md](NOTICE.md) for the required attribution and third-party terms. T
 - Original project: [cic-xdrive](https://github.com/josemalm32/cic-xdrive) by
   [josemalm32](https://github.com/josemalm32).
 - It uses parts of [BMW Diagnostics](https://github.com/josemalm32/cic-bmw-diagnostics), also by josemalm32.
+- [Jpo805](https://github.com/Jpo805) found why the switch never reached the car, and fixed it.
 - The app runs on [CFW](https://github.com/pyr097/cic-plugin-framework), also by josemalm32.
 - Graphics use [LVGL](https://lvgl.io) and its Montserrat font.
