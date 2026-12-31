@@ -115,12 +115,12 @@ out:
     return result;
 }
 
-/* E-series xDrive (DXC at 0x29, KWP): STEUERN_KUPPLUNG from DXC_70/DXC_90,
+/* E-series xDrive (DXC at 0x29, KWP): STEUERN_KUPPLUNG from DXC_70/DXC_90 and DXC8_P (0BC2: E60, E61),
  * request 31 20 01 = Kupplung_passiv_geschaltet (xDrive off), 31 20 00 = aktiv.
  * The reply 71 20 <state> carries the state; there is no separate read job. */
 static int dxc_supported(const Snapshot *s)
 {
-    return !s->uds && s->transfer_id && s->transfer_id!=0x1230 && (s->dsc_id==0xbc1 || s->dsc_id==0xbc5 ||
+    return !s->uds && s->transfer_id && s->transfer_id!=0x1230 && (s->dsc_id==0xbc1 || s->dsc_id==0xbc2 || s->dsc_id==0xbc5 ||
         s->dsc_id==0xbc8 || s->dsc_id==0xbc9 || s->dsc_id==0xbca);
 }
 

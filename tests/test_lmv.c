@@ -94,7 +94,9 @@ int main(void){
     }
     fail=0;writes=0;
     assert(dxc_write(&t,record,&s,1,stationary,&now)==LMV_OK && now==1 && writes==1);
-    s.transfer_id=0;
+    s.dsc_id=0xbc2;assert(dxc_supported(&s) && switchable(&s) && auto_allowed(&s));     /* E60 */
+    s.transfer_id=0;assert(!dxc_supported(&s) && !switchable(&s));                      /* only with a transfer case */
+    s.dsc_id=0xbc1;
     assert(dxc_write(&t,record,&s,0,stationary,&now)==LMV_UNSUPPORTED);
     s.transfer_id=0x950;s.dsc_id=0xbc6;
     assert(dxc_write(&t,record,&s,0,stationary,&now)==LMV_UNSUPPORTED && writes==1);

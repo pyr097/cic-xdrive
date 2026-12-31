@@ -22,7 +22,7 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.5.
-The current build is **0.8.5 Release 2** (version 0.8.5.2). Compared with the original:
+The current build is **0.8.5 Release 3** (version 0.8.5.3). Compared with the original:
 
 **Look**
 
@@ -42,6 +42,12 @@ The current build is **0.8.5 Release 2** (version 0.8.5.2). Compared with the or
 - New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
 
+**New in Release 3**
+
+- **5 Series E60 and E61 with xDrive** (DSC `0BC2`) can be switched. BMW's own file for this DSC has the same command as for the other E series
+  cars. It has not been tried in a car.
+- The switching commands, their answers and the readings of the transfer case were compared with BMW's own diagnosis files on a PC. They are the same.
+
 **New in Release 2**
 
 - **Switching xDrive now reaches the car.** In every version before, also the original, a filter inside the app stopped its own command, and
@@ -55,7 +61,7 @@ The current build is **0.8.5 Release 2** (version 0.8.5.2). Compared with the or
 - **Speed is right again.** It was read as ten times the real one, and above 40 km/h it was a dash. Zero was always right.
 - The button follows the real state of the car, and reads **Cancel change** while a change is pending.
 - If the car does not take a change, the screen says why, with the code of the controller.
-- F10 and F11 (DSC `0F1060`) can be switched, and so can other F series cars whose DSC has the function.
+- F01, F10 and F11 (DSC `0F1060`) can be switched, and so can other F series cars whose DSC has the function.
 - X1 E84 and X5 E70 40d (transfer case LMV_84) are switched through the transfer case. [Read this first](#lmv_84-x1-e84-and-x5-e70-40d).
 - Pressing the button while the app is reading the car is no longer forgotten.
 
@@ -73,9 +79,9 @@ Before you switch xDrive off, read [disabling xDrive](#disabling-xdrive).
 
 | Your car's controller | State shown | Switching off and on |
 | --- | --- | --- |
-| F series DSC `0F1060` (F10, F11), `0F1620`, `0F1860`, `0F1BD0`, `0F2510`, `0F2850` | yes | yes |
+| F series DSC `0F1060` (F01, F10, F11), `0F1620`, `0F1860`, `0F1BD0`, `0F2510`, `0F2850` | yes | yes |
 | Any other F series DSC that answers the state, in a car with a transfer case | yes | yes |
-| E series DXC `0BC1`, `0BC5`, `0BC8`, `0BC9`, `0BCA` with transfer case VGSG70 or VGSG90 | yes | yes |
+| E series DXC `0BC1`, `0BC2` (E60, E61), `0BC5`, `0BC8`, `0BC9`, `0BCA` with transfer case VGSG70 or VGSG90 | yes | yes |
 | E series with transfer case LMV_84 (X1 E84, X5 E70 40d) | yes | [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d) only, asked every time, not at startup |
 | Any other | as far as the unit gives it | **no** |
 
@@ -134,7 +140,7 @@ With the DSC functions (all but the LMV_84) the change lasts for the current ign
 | Series | Controller | Request | Confirmation |
 | --- | --- | --- | --- |
 | F | DSC `0F1060` · `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850`, and any other that answers `22 DB E1` in a car with a transfer case | UDS `2E DB E1 00` off, `01` on (`LMV_FUNKTION`) | Read back `22 DB E1` |
-| E with VGSG70 or VGSG90 | DXC `0BC1` · `0BC5` · `0BC8` · `0BC9` · `0BCA` | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
+| E with VGSG70 or VGSG90 | DXC `0BC1` · `0BC2` · `0BC5` · `0BC8` · `0BC9` · `0BCA` | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
 | E with LMV_84 (`1230`: E84, E70 40d) | Transfer case `0x19` | `2E F0 16 01 FF 01 4E 10` clutch open, `2E F0 16 00 FF 00 4E 20` normal (`STEUERN_PRUEFSTAND`) | Read back `22 40 12` |
 
 If the car has none of these functions, the row reads **Switching: not on this car**.
