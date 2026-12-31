@@ -14,6 +14,7 @@ CASES = [
     ("test_service.c", [src, bd], [bd/"proto.c"], []),
     ("test_worker.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]),
     ("test_lmv.c", [src, bd], [bd/"proto.c"], []),
+    ("test_filter.c", [src, bd], [bd/"proto.c"], ["-lws2_32"] if os.name=="nt" else []),
 ]
 if os.name != "nt":
     CASES.append(("test_fullscreen.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]))

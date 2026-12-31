@@ -87,6 +87,26 @@ static int request_ok(const unsigned char *r, unsigned n)
     return cicfw_diag_allowed(r, n) || cicfw_diag_clear_allowed(r, n);
 }
 
+/* xDrive change to the BMW Diagnostics copy: the switch writes of src/service.h, byte for byte and
+ * only to the ECU that has them. Everything else that writes stays refused. */
+static int switch_allowed(unsigned target, const unsigned char *r, unsigned n)
+{
+    if (!r) return 0;
+    if (target == 0x29u) {
+        if (n == 4u && !memcmp(r, "\x2e\xdb\xe1", 3)) return r[3] <= 1u;   /* LMV_FUNKTION */
+        return n == 3u && r[0] == 0x31 && r[1] == 0x20 && r[2] <= 1u;     /* STEUERN_KUPPLUNG */
+    }
+    if (target == 0x19u && n == 8u)                                       /* STEUERN_PRUEFSTAND */
+        return !memcmp(r, "\x2e\xf0\x16\x01\xff\x01\x4e\x10", 8) ||
+               !memcmp(r, "\x2e\xf0\x16\x00\xff\x00\x4e\x20", 8);
+    return 0;
+}
+
+static int send_ok(unsigned target, const unsigned char *r, unsigned n)
+{
+    return request_ok(r, n) || switch_allowed(target, r, n);
+}
+
 /* ---- framing ------------------------------------------------------------ */
 
 /* Request: len16 type 02 sub DB 0000 FB 06 inst <tester> FktID 0050 OpType 00 00,
@@ -329,7 +349,7 @@ int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,
     Byte buf[14 + 128];
     int k;
     if (!m || m->sock < 0 || !m->registered || tester != m->tester) return -1;
-    if (!request_ok(req, n)) return -1;
+    if (!send_ok(target, req, n)) return -1;
     k = cicfw_moip_build_request(buf, sizeof buf, m->tester, target, req, n);
     if (k < 0) return -1;
     m->most_error = 0; m->most_info = 0;
