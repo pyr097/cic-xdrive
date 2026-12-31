@@ -17,7 +17,7 @@ CASES = [
     ("test_filter.c", [src, bd], [bd/"proto.c"], ["-lws2_32"] if os.name=="nt" else []),
 ]
 if os.name != "nt":
-    CASES.append(("test_fullscreen.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]))
+    CASES.append(("test_fullscreen.c", [src, fw, bd], [bd/"proto.c"], ["-pthread", "-ldl"]))
 CASES.append(("test_screens.c", [src, fw, bd], [bd/"proto.c", "screens"], ["-pthread"]))
 # LVGL for the screens, compiled for the PC only once.
 sys.path.insert(0, str(root/"tools"))

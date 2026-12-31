@@ -117,8 +117,8 @@ int main(void){
     current.lmv=0;
     assert(rows(NULL,list,32)==7 && !strcmp(list[TOGGLE],"Activar xDrive"));
     current.lmv=-1;
-    assert(strstr(list[FAULTS],"3") && !strstr(list[FAULTS],"DSC"));
-    assert(!strcmp(list[VTG],"Datos VTG"));
+    assert(!strcmp(list[FAULTS],"Averías del DSC: 3"));
+    assert(!strcmp(list[VTG],"Caja de transferencia"));
     /* The label is the state of the car while a disable is kept up. */
     check_off=1;current.lmv=0;
     rows(NULL,list,32);
@@ -176,7 +176,7 @@ int main(void){
     current.dsc_id=0;bench_ok=0;notice=LMV_NONE;again=0;
     speed=1003;
     rows(NULL,list,32);
-    assert(!strcmp(list[1],"Velocidad: 100.3 km/h"));
+    assert(!strcmp(list[1],"Velocidad: 100 km/h"));
     speed=5;
     rows(NULL,list,32);
     assert(!strcmp(list[1],"Velocidad: 0.5 km/h"));
@@ -188,7 +188,7 @@ int main(void){
     choose(NULL,LANGUAGE);
     choose(NULL,LANGUAGE);
     assert(lang_choice==LANG_DE && dirty==SAVE_LANGUAGE && !busy);
-    assert(rows(NULL,list,32)==7 && !strcmp(list[LANGUAGE],"Sprache: Deutsch") && !strcmp(list[VTG],"VTG-Daten"));
+    assert(rows(NULL,list,32)==7 && !strcmp(list[LANGUAGE],"Sprache: Deutsch") && !strcmp(list[VTG],"Verteilergetriebe"));
     lang_choice=LANG_AUTO;
     choose(NULL,VTG);
     assert(details && busy);
@@ -203,7 +203,7 @@ int main(void){
     choose(NULL,1);
     assert(busy);
     choose(NULL,0);
-    assert(!details && rows(NULL,list,32)>=7 && !strcmp(list[VTG],"VTG details"));
+    assert(!details && rows(NULL,list,32)>=7 && !strcmp(list[VTG],"Transfer case"));
     assert(event(NULL,2,238,"\0\0\0\4"));
     choose(NULL,VTG);
     assert(queued);

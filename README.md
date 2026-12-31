@@ -17,30 +17,43 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 > **Changing the state of a safety controller can have consequences for the vehicle.** The xDrive write and the automatic fault
 > clear have not yet been confirmed on a car. **While xDrive is off, the warning lights of ABS, DSC and the brakes can come on. Treat ABS
-> and stability control as not working then**, and press **Enable xDrive** again. You use this plugin at your own risk, and nothing here has been validated by BMW.
+> and stability control as not working then**, and switch **xDrive** on again. You use this plugin at your own risk, and nothing here has been validated by BMW.
 
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.5.
-The current build is **0.8.5 Release 3** (version 0.8.5.3). Compared with the original:
+The current build is **0.8.5 Release 4** (version 0.8.5.4). Compared with the original:
 
 **Look**
 
+- One main page: the settings on the left, and on the right **the car from above with the wheels that are driven in green**.
 - The full screen has the design of the [Live Monitor](https://github.com/pyr097/cic-live-monitor) and
   [CFW](https://github.com/pyr097/cic-plugin-framework) forks: the same colours, rows, buttons and value cards.
 - Values are lined up on the right. Back, Refresh and the clear button are across the top.
 - The clear button is red only when clearing is possible, and dimmed when it is not.
-- **VTG details** shows three rows of cards at once, each with its unit in the corner.
+- **Transfer case** shows three rows of cards at once, each with its unit in the corner.
 - Long names use a second line or smaller letters instead of being cut off, also on 800 x 480 screens.
-- **Disable at startup** reads on or off, like the settings of the other apps, instead of a tick box.
+- **xDrive** and **Disable at startup** are switches, like the settings of the other apps.
 
 **Functions**
 
 - On a car whose xDrive cannot be switched, the screen says **not on this car** instead of offering a button that does nothing.
 - The menu entry opens the full screen directly, without pressing **Open xDrive** first.
 - **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, also for the new texts of 0.8.4.
-- New **Language** row after VTG details. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
+- New **Language** row after Transfer case. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
+
+**New in Release 4**
+
+- **New main page.** The car shows what drives it: green wheels and shafts are driven, dark ones are not, and yellow ones are about to change.
+  Beside it are the torque of the front axle and the speed.
+- **xDrive is one switch** instead of a row for the state and another one for the change.
+- **The app opens by itself from the menu in every case**, as CFW and Live Monitor do. In a parked car that sent no data, the row
+  **Open xDrive** stayed before.
+- A second push right after the page opens does not turn the switch by mistake.
+- **Waiting for zero speed** shows only while a change is really pending.
+- While the main page is open, the app also reads the torque of the transfer case every few seconds, as its own page does. The commands
+  that switch xDrive are the same as before.
 
 **New in Release 3**
 
@@ -59,7 +72,7 @@ The current build is **0.8.5 Release 3** (version 0.8.5.3). Compared with the or
 **From the original 0.8.4 and 0.8.5**
 
 - **Speed is right again.** It was read as ten times the real one, and above 40 km/h it was a dash. Zero was always right.
-- The button follows the real state of the car, and reads **Cancel change** while a change is pending.
+- The button follows the real state of the car, and a pending change can be cancelled.
 - If the car does not take a change, the screen says why, with the code of the controller.
 - F01, F10 and F11 (DSC `0F1060`) can be switched, and so can other F series cars whose DSC has the function.
 - X1 E84 and X5 E70 40d (transfer case LMV_84) are switched through the transfer case. [Read this first](#lmv_84-x1-e84-and-x5-e70-40d).
@@ -86,7 +99,7 @@ Before you switch xDrive off, read [disabling xDrive](#disabling-xdrive).
 | Any other | as far as the unit gives it | **no** |
 
 Where switching is not possible, the row reads **Switching: not on this car** and **Disable at startup** reads **not available**.
-The controller found is shown on the **VTG details** page. **No car has confirmed the disconnect yet.**
+The controller found is shown on the **Transfer case** page. **No car has confirmed the disconnect yet.**
 
 ![Main page on a car that cannot be switched](docs/images/no-switch.png)
 
@@ -102,7 +115,7 @@ The controller found is shown on the **VTG details** page. **No car has confirme
 
 ## Main page
 
-| xDrive on | xDrive off, a change waiting for the car to stop |
+| All four wheels driven | Rear wheels only |
 | --- | --- |
 | ![Main page with xDrive on](docs/images/main.png) | ![Main page with xDrive off](docs/images/disabled.png) |
 
@@ -110,18 +123,23 @@ The controller found is shown on the **VTG details** page. **No car has confirme
 
 | Row | What it does |
 | --- | --- |
-| **xDrive** | **Enabled** or **Disabled** as the controller reports it. On VGSG70 and VGSG90 it is the clutch state until the first change. |
-| **Speed** | From the CIC. A dash replaces a missing or expired sample. |
-| **Disable xDrive** / **Enable xDrive** | One button that follows the state of the car. The change is written at zero speed and verified. While one is pending the button reads **Cancel change**. A rejected change is not repeated, and one without an answer is tried three times. Once xDrive is disabled, the app disables it again if the car turns it back on. Not with the LMV_84. |
+| **xDrive** | A switch: on is all-wheel drive, off is rear-wheel drive. The change is written at zero speed and verified. While one is pending, press again to cancel it. A rejected change is not repeated, and one without an answer is tried three times. Once xDrive is off, the app switches it off again if the car turns it back on. With the LMV_84 it is the [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d), after a question. |
 | **Disable at startup** | Every start disables xDrive, beginning right away when it is switched on. Not available with the LMV_84. |
-| **Faults** | Number of codes in the DSC. Opens the fault list and the clearing. |
-| **VTG details** | Opens the transfer case page and requests a full reading. |
+| **DSC faults** | Number of codes in the DSC. Opens the fault list and the clearing. |
+| **Transfer case** | Opens the transfer case page and requests a full reading. |
 | **Language** | Auto, English, Español, Deutsch, Français, Italiano, Nederlands, Português, Polski, Русский. Each press goes to the next one. |
 
-**Waiting for zero speed** appears below while a change is pending and the car is moving. If the car does not take a change, the
-same line says **Rejected by the car** with the code of the controller, **Change not confirmed** or **No answer from the car**.
+The right side shows the car from above:
 
-![Main page after a rejected change](docs/images/rejected.png)
+- **AWD** or **RWD**, as the controller reports it. On VGSG70 and VGSG90 it is the clutch state until the first change.
+- **Green** is driven, **dark** is not, and **yellow** is a change that waits. All dark means that the state is not known.
+- **Front axle**: the torque that the transfer case sends to the front. **Speed** comes from the CIC. A dash replaces a missing value.
+- The line at the top says **Waiting for zero speed** while a change is pending and the car is moving. If the car does not take a change, it says
+  **Rejected by the car** with the code of the controller, **Change not confirmed** or **No answer from the car**.
+
+| A change waiting for the car to stop | After a rejected change |
+| --- | --- |
+| ![Main page while a change is pending](docs/images/waiting.png) | ![Main page after a rejected change](docs/images/rejected.png) |
 
 The controllers are read once at start. The app keeps scanning every 60 seconds only while xDrive is disabled, a change is
 pending or **Disable at startup** is on. Only ignition on (KL15) is needed; the engine can stay off. A missing, expired or nonzero
@@ -129,7 +147,7 @@ speed sample, or an active speed lock, defers every write.
 
 ## Disabling xDrive
 
-> **No car has confirmed the disconnect yet.** The requests are the ones of the BMW diagnosis files, but so far no owner has reported a car that drives with two wheels after them. Look at the row **xDrive** and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
+> **No car has confirmed the disconnect yet.** The requests are the ones of the BMW diagnosis files, but so far no owner has reported a car that drives with two wheels after them. Look at the car on the main page and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
 
 > **Before 0.8.5 Release 2 the command never left the CIC.** Expect it to have an effect now. An owner of an E70 whose DSC took the clutch
 > command `31 20 01` reports that the DSC stored the fault `5DE8`, and that the **ABS, DSC, parking brake and brake lights stayed on** until xDrive
@@ -143,7 +161,7 @@ With the DSC functions (all but the LMV_84) the change lasts for the current ign
 | E with VGSG70 or VGSG90 | DXC `0BC1` · `0BC2` · `0BC5` · `0BC8` · `0BC9` · `0BCA` | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
 | E with LMV_84 (`1230`: E84, E70 40d) | Transfer case `0x19` | `2E F0 16 01 FF 01 4E 10` clutch open, `2E F0 16 00 FF 00 4E 20` normal (`STEUERN_PRUEFSTAND`) | Read back `22 40 12` |
 
-If the car has none of these functions, the row reads **Switching: not on this car**.
+If the car has none of these functions, the screen says **Switching: not on this car**.
 
 After a verified change through the DSC the plugin waits two seconds, reads the DSC fault list and clears it without asking again. Codes go to the CFW log and no file is saved. The screen shows no result line for a change that worked. The CFW log keeps the answer to every write, also the rejected ones with their code. On cars with a VGSG the plugin remembers the confirmed state for the session, because the controller has no read job for it.
 
@@ -158,7 +176,7 @@ the transfer case instead, a workshop function that keeps the clutch open. The n
 - Use it in a closed area only, never on public roads.
 - It asks for a confirmation every time, only at zero speed, and never runs at startup.
 - If the state cannot be read back, the app sends the normal mode again.
-- Press **Enable xDrive** before you leave the area. Whether the mode ends with the ignition is not documented.
+- Switch **xDrive** on before you leave the area. Whether the mode ends with the ignition is not documented.
 - The DSC faults are not cleared after the change.
 
 ## DSC fault codes
@@ -171,12 +189,12 @@ the transfer case instead, a workshop function that keeps the clutch open. The n
 
 **Clear DSC faults removes the entire fault memory of the DSC.** The clear that follows an xDrive change is automatic. This page offers the same operation by hand, with a confirmation step. Park the vehicle and keep the ignition on.
 
-1. Open **Faults** and review the codes. Use **Next page** for lists longer than 12 entries.
+1. Open **DSC faults** and review the codes. Use **Next page** for lists longer than 12 entries.
 2. Select **Clear DSC faults** and review the scope. Choose **Cancel** to return or **Confirm clear** to proceed.
 3. The worker checks the controller identity and the fault list again, saves a timestamped report in the plugin data directory (the automatic clear skips the report) and checks for a recent zero speed sample before submitting the request.
 4. The page shows the result of the follow-up read. If verification is unavailable, choose **Refresh** to read the DSC again.
 
-## VTG details
+## Transfer case
 
 | VGSG90 | VGSG90, end of the list |
 | --- | --- |
@@ -198,7 +216,7 @@ Select **Refresh** to request a new reading or **Back** to return. Each schedule
 | Other readings | Oil temperature, VTG speed and engine rpm | — | Controller state |
 | Fault memory | Total and up to six codes with status | Total and up to six codes with status | Total and up to six codes with status |
 
-While this page is open the torque is read again every few seconds, also while driving. The CFW log keeps each reading, and one before and one after every xDrive change.
+While this page or the main page is open, the torque is read again every few seconds, also while driving. The CFW log keeps each reading, and one before and one after every xDrive change.
 
 A dash means no usable measurement was returned. The overview and VTG fault counts refer to separate control units.
 
@@ -226,7 +244,7 @@ other CIC.
 
 ## Screen sizes
 
-| 800 x 480, main page | 800 x 480, VTG details |
+| 800 x 480, main page | 800 x 480, transfer case |
 | --- | --- |
 | ![Main page on an 800 x 480 CIC](docs/images/main-800.png) | ![Transfer case readings on an 800 x 480 CIC](docs/images/vtg-800.png) |
 
@@ -298,8 +316,8 @@ The settings are in the data folder of the app: `request.cfg` for the startup re
 | Go back a page, cancel a clearing, or leave | Back |
 
 **Vehicle information > xDrive** opens the full screen by itself within about a second. After leaving with Back, the page shows one
-row, **Open xDrive**: press it to return, or go Back once more to the BMW menu. The same row stays if the CIC sends no car data, for
-example with the ignition off.
+row, **Open xDrive**: press it to return, or go Back once more to the BMW menu. The BMW list,
+used when the full screen cannot run, has the same functions as rows, with **Disable xDrive**, **Enable xDrive** and **Cancel change** as one button.
 
 ## How it works
 
@@ -344,7 +362,9 @@ python tests/run.py
 | [src/screen.h](src/screen.h) | The rows of every page, in all languages |
 | [src/lang.h](src/lang.h) | Choice of the language |
 | [src/fullscreen.h](src/fullscreen.h), [src/look.h](src/look.h) | Full screen: controller, messages to the renderer, titles and row styles |
+| [src/turn.h](src/turn.h) | Opens the full screen by itself from the menu |
 | [src/renderer.c](src/renderer.c) | Draws the full screen |
+| [src/car_art.h](src/car_art.h), [tools/car_art.py](tools/car_art.py) | The pictures of the car, and the program that draws them |
 | [src/letters.c](src/letters.c) | Letters that the LVGL fonts lack |
 | [src/vtg.h](src/vtg.h) | Transfer case measurement decoding and unit conversions |
 | [src/service.h](src/service.h) | xDrive on/off writes, automatic and manual DSC fault clearing |

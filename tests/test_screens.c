@@ -18,6 +18,7 @@ static void shot(const char *name,int page,int focus)
     m.kind=XD_TITLE; m.page=page; m.style=letters;
     snprintf(m.text,sizeof m.text,"%s",page_title(page));
     draw_message(&m);
+    if(page==XD_MAIN) for(i=0;i<XD_CAR_TEXTS;i++) { car_message(i,&m); m.style=letters; draw_message(&m); }
     for(i=0;i<n;i++) {
         size_t len=strlen(text[i]);
         if(len>=CICFW_ROW_MAX-1) { printf("FAIL too long for a row: %s\n",text[i]); bad=1; }
@@ -68,9 +69,12 @@ int main(int argc,char **argv)
             busy=details=fault_page=confirm_clear=confirm_bench=check_off=0; notice=LMV_NONE;
             result=CLEAR_NONE;
             current.dsc_id=0xbca; current.transfer_id=0x950; current.lmv=1; current.fault_count=0; current.vtg.faults=0; current.clutch=2;
-            shot("main",XD_MAIN,2);
+            put_value(&current.vtg,ACTUAL,245); shot("main",XD_MAIN,2);
+            current.clutch=current.lmv=-1; busy=1; shot("reading",XD_MAIN,2); busy=0; forced=1; notice=LMV_UNVERIFIED; shot("unknown",XD_MAIN,2);
+            forced=0; notice=LMV_NONE; current.clutch=0x35; shot("clutch",XD_MAIN,2); current.clutch=2; current.lmv=1;
             shot("language",XD_MAIN,LANGUAGE);
-            current.uds=1; current.dsc_id=0xf9999; current.transfer_id=0; current.lmv=-1; shot("no-switch",XD_MAIN,2);
+            current.uds=1; current.dsc_id=0xf9999; current.transfer_id=0; current.lmv=-1; current.vtg.valid=0; current.clutch=-1; shot("no-switch",XD_MAIN,2);
+            current.clutch=2; put_value(&current.vtg,ACTUAL,180);
             current.uds=0; current.dsc_id=0xbca; current.lmv=1; current.transfer_id=0x950;
             check_off=1; speed=423; shot("cancel",XD_MAIN,2); check_off=0; speed=0;
             last_nrc=0x22;
@@ -79,9 +83,9 @@ int main(int argc,char **argv)
             shot("main-lmv84",XD_MAIN,2);
             confirm_bench=1; shot("bench",XD_CONFIRM,0); confirm_bench=0; current.transfer_id=0x950;
             current.lmv=0; check_off=automatic=save_error=1; speed=420;
-            shot("waiting",XD_MAIN,2);
-            save_error=0; shot("disabled",XD_MAIN,2);
-            check_off=automatic=save_error=0; speed=0;
+            current.lmv=1; shot("waiting",XD_MAIN,2); current.lmv=0; put_value(&current.vtg,ACTUAL,0);
+            save_error=0; automatic=check_off=0; speed=0; shot("disabled",XD_MAIN,2);
+            check_off=automatic=save_error=0; speed=0; current.vtg.valid=0;
             current.fault_count=14;
             for(i=0;i<14;i++) { current.faults[i].code=0x5dc0+i*3; current.faults[i].status=i%3?0x24:0x28; }
             fault_page=1;

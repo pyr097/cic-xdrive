@@ -1,6 +1,7 @@
 /* Draws the rows of the module in the Live Monitor style. No car logic here. */
 #include "uiwire.h"
 #include "lvgl.h"
+#include "car_art.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -31,9 +32,15 @@ LV_FONT_DECLARE(xd_text_40)
 #define MUTED 0x8fb4c8
 #define DANGER 0xff6a5c
 #define DANGER_BG 0x2a1416
+#define GREEN 0x35d98a
+#define AMBER 0xffc04d
+#define OFF 0x2c5069
+#define INSIDE 0x081722
 
 static char rows[XD_ROWS][XD_TEXT],title[XD_TEXT];
 static int style[XD_ROWS],count,focus,page,W,H;
+static char car_text[XD_CAR_TEXTS][XD_TEXT];
+static int car_kind,switches;
 
 static lv_obj_t *bar(lv_obj_t *p,int x,int y,int w,int h,unsigned bg)
 {
@@ -191,6 +198,98 @@ static void reading(int i,int x,int y,int w,int h)
     if(unit) label(o,unit,14,h-14,w-28,&lv_font_montserrat_14,MUTED,LV_TEXT_ALIGN_RIGHT);
 }
 
+/* An on/off switch, like the ones of Live Monitor. */
+static void toggle(lv_obj_t *p,int x,int y,int on)
+{
+    lv_obj_t *o=bar(p,x,y-14,56,28,on?HOT:OFF),*knob=bar(o,on?31:3,3,22,22,on?0xffffff:MUTED);
+    lv_obj_set_style_radius(o,14,0);
+    lv_obj_set_style_radius(knob,11,0);
+}
+/* The car, taken out of its runs only when it changes. */
+static void car_image(int x,int y,int large)
+{
+    static uint8_t data[1024+CAR_LARGE_W*CAR_LARGE_H]; /* 256 colours, then a byte for each point */
+    static lv_img_dsc_t image;
+    static int drawn=-1;
+    lv_obj_t *o;
+    if(drawn!=car_kind*2+large) {
+        const uint32_t *color=large?car_large_color[car_kind]:car_small_color[car_kind];
+        const unsigned char *run=large?car_large:car_small;
+        unsigned colors=large?CAR_LARGE_COLORS:CAR_SMALL_COLORS,size=large?sizeof car_large:sizeof car_small,i;
+        uint8_t *out=data+1024;
+        memset(data,0,1024);
+        for(i=0;i<colors;i++) {
+            lv_color32_t c;
+            c.full=color[i];
+            memcpy(data+i*4,&c,4);
+        }
+        for(i=0;i<size;i+=2) { memset(out,run[i+1],run[i]); out+=run[i]; }
+        image.header.always_zero=0;
+        image.header.cf=LV_IMG_CF_INDEXED_8BIT;
+        image.header.w=large?CAR_LARGE_W:CAR_SMALL_W;
+        image.header.h=large?CAR_LARGE_H:CAR_SMALL_H;
+        image.data_size=(uint32_t)(out-data);
+        image.data=data;
+        lv_img_cache_invalidate_src(&image);
+        drawn=car_kind*2+large;
+    }
+    o=lv_img_create(lv_scr_act());
+    lv_img_set_src(o,&image);
+    lv_obj_set_pos(o,x,y);
+}
+/* A caption with its value below, centred on x. */
+static void figure(const char *text,int x,int y,int w)
+{
+    char name[XD_TEXT],*value;
+    lv_obj_t *l;
+    strcpy(name,text);
+    value=split(name);
+    upper(name);
+    l=label(lv_scr_act(),name,x-w/2,y,w,&lv_font_montserrat_14,CAPTION,LV_TEXT_ALIGN_CENTER);
+    lv_obj_set_style_text_letter_space(l,1,0);
+    label(lv_scr_act(),value?value:"",x-w/2,y+27,w,&lv_font_montserrat_28,TEXT,LV_TEXT_ALIGN_CENTER);
+}
+/* The rows of the module on the main page: 0 state, 1 speed, 2 the change, 3 at startup, 4 faults, 5 transfer
+ * case, 6 language, and then what the user should know. */
+enum { ROW_SPEED=1, ROW_DRIVE, ROW_AUTO, ROW_LANGUAGE=6, ROW_NOTE };
+/* Settings on the left, the car on the right. */
+static void main_page(void)
+{
+    int large=W>=1100,left=large?560:372,x=24+left+16,w=W-x-24,high=(H-60-4*8)/5,i,cw=large?CAR_LARGE_W:CAR_SMALL_W,big;
+    const char *sub=count>ROW_NOTE?rows[ROW_NOTE]:car_text[XD_CAR_SUB];
+    unsigned color=car_kind==XD_CAR_NONE?MUTED:car_kind==XD_CAR_WAIT?AMBER:GREEN;
+    lv_obj_t *o,*s=lv_scr_act();
+    for(i=ROW_DRIVE;i<=ROW_LANGUAGE;i++) {
+        char name[XD_TEXT],*value;
+        int right,sw=i==ROW_DRIVE?switches&XD_DRIVE_SWITCH:i==ROW_AUTO?switches&XD_AUTO_SWITCH:0;
+        o=card(24,50+(i-ROW_DRIVE)*(high+8),left,high,i==focus,PANEL);
+        strcpy(name,rows[i]);
+        value=split(name);
+        if(i==ROW_DRIVE) { if(style[i]!=XD_NOTE) value="-"; strcpy(name,"xDrive"); }
+        right=sw?56:value?width(value,&lv_font_montserrat_20)+4:0;
+        if(right>left/2) right=left/2;
+        label(o,name,18,(high-2)/2,left-38-(right?right+12:0),&lv_font_montserrat_20,style[i]==XD_NOTE?MUTED:TEXT,LV_TEXT_ALIGN_LEFT);
+        if(sw) toggle(o,left-20-56,(high-2)/2,switches&(i==ROW_DRIVE?XD_DRIVE_ON:XD_AUTO_ON));
+        if(i==ROW_AUTO+1 || i==ROW_AUTO+2) { /* these open a page */
+            label(o,LV_SYMBOL_RIGHT,left-32,(high-2)/2,16,&lv_font_montserrat_14,CAPTION,LV_TEXT_ALIGN_RIGHT);
+            right+=28;
+        }
+        if(!sw && value) label(o,value,left-20-right,(high-2)/2,right-(i==ROW_AUTO+1?28:0),&lv_font_montserrat_20,MUTED,LV_TEXT_ALIGN_RIGHT);
+    }
+    o=bar(s,x,50,w,H-60,INSIDE);
+    lv_obj_set_style_radius(o,4,0);
+    lv_obj_set_style_border_width(o,1,0);
+    lv_obj_set_style_border_color(o,lv_color_hex(EDGE),0);
+    big=width(car_text[XD_CAR_BIG],&lv_font_montserrat_40)+4;
+    label(s,car_text[XD_CAR_BIG],x+20,78,big,&lv_font_montserrat_40,color,LV_TEXT_ALIGN_LEFT);
+    if(large) label(s,sub,x+36+big,81,w-56-big,&lv_font_montserrat_20,TEXT,LV_TEXT_ALIGN_LEFT);
+    else label(s,sub,x+20,114,w-36,&lv_font_montserrat_20,TEXT,LV_TEXT_ALIGN_LEFT);
+    if(count>ROW_NOTE+1) label(s,rows[ROW_NOTE+1],x+20,large?112:138,w-36,&lv_font_montserrat_20,AMBER,LV_TEXT_ALIGN_LEFT);
+    car_image(x+(w-cw)/2,large?116:158,large);
+    figure(car_text[XD_CAR_FRONT],x+w/4+4,H-66,w/2-16);
+    figure(rows[ROW_SPEED],x+w*3/4-4,H-66,w/2-16);
+}
+
 static void draw(void)
 {
     int i,w,cols,fit,first,top;
@@ -200,7 +299,8 @@ static void draw(void)
     lv_obj_set_style_bg_opa(s,LV_OPA_COVER,0);
     lv_obj_clear_flag(s,LV_OBJ_FLAG_SCROLLABLE);
     label(s,title,24,22,W-48,&lv_font_montserrat_20,CAPTION,LV_TEXT_ALIGN_LEFT);
-    if(page==XD_MAIN || count<2) { list(0,50); return; }
+    if(page==XD_MAIN && count>ROW_LANGUAGE) { main_page(); return; }
+    if(count<2) { list(0,50); return; }
     w=(W-48-16)/3; /* the buttons across the top */
     button(0,24,w);
     if(page==XD_CONFIRM) {
@@ -236,6 +336,13 @@ static int take(XdMsg *m)
     if(m->kind==XD_TITLE) {
         strcpy(title,m->text);
         plain(title,m->style&XD_LETTERS);
+        return 1;
+    }
+    if(m->kind==XD_CAR) {
+        if(m->index<0 || m->index>=XD_CAR_TEXTS || m->count<0 || m->count>XD_CAR_WAIT) return 0;
+        strcpy(car_text[m->index],m->text);
+        plain(car_text[m->index],m->style&XD_LETTERS);
+        car_kind=m->count; switches=m->focus;
         return 1;
     }
     if(m->kind!=XD_ROW || m->index<0 || m->index>=XD_ROWS || m->count>XD_ROWS) return 0;

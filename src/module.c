@@ -75,6 +75,7 @@ static unsigned load_language(void) /* without a file, Auto */
 static Snapshot current;
 static int details,queued,hidden;
 static time_t torque_due;
+static int car_shown;               /* the main page is on the full screen: its car shows the torque */
 static int speed=-1;                /* tenths of km/h, -1 = unknown */
 static int speedlock=-1,moving_logged;
 static time_t speed_time;
@@ -362,8 +363,8 @@ static void *worker(void *unused)
             }
             if(dirty) continue;
         }
-        if(!closing && !busy && details && !hidden && torque_known(current.transfer_id)) {
-            /* The open VTG page follows the torque, also while driving. */
+        if(!closing && !busy && (car_shown || (details && !hidden)) && torque_known(current.transfer_id)) {
+            /* The open page follows the torque, also while driving. */
             time_t clock=time(NULL);
             struct timespec due;
             if(monitoring && clock>=deadline.tv_sec) {
@@ -458,6 +459,7 @@ static void *worker(void *unused)
         clock_gettime(CLOCK_REALTIME,&deadline);
         deadline.tv_sec+=60;
         current=next;
+        if(car_shown) torque_due=0;
         refresh_monitoring();
         if(service || outcome!=CLEAR_NONE) result=outcome;
         if(fault_offset>=current.fault_count) fault_offset=0;
@@ -478,6 +480,7 @@ static int start(const CicFwHostV1 *h,void **self)
     memset(samples,0,sizeof samples);
     details=queued=hidden=0;
     torque_due=0;
+    car_shown=0;
     check_on=check_off=fault_page=confirm_clear=clear_job=fault_offset=0;
     result=CLEAR_NONE;
     again=from_auto=forced=confirm_bench=bench_ok=attempts=0;
@@ -497,7 +500,7 @@ static int start(const CicFwHostV1 *h,void **self)
     initialized=busy=0;
     memset(&current,0,sizeof current);
     current.lmv=current.clutch=current.fault_count=current.vtg.faults=-1;
-    record("xDrive Diagnosis 0.8.5.3 LMV write + manual DSC service");
+    record("xDrive Diagnosis 0.8.5.4 LMV write + manual DSC service");
     return pthread_create(&thread,NULL,worker,NULL)?-1:0;
 }
 static void stop(void *p)

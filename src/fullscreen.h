@@ -1,6 +1,7 @@
 /* Full-screen front end. rows() and choose() stay the only logic; the renderer process only draws them.
  * If it cannot run, the classic BMW list comes back. */
 #include "look.h"
+#include "turn.h"
 #include <fcntl.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -13,12 +14,18 @@
 static pthread_t ui_thread;
 static pthread_mutex_t ui_lock=PTHREAD_MUTEX_INITIALIZER;
 static int ui_running,ui_stop,ui_shown,ui_failed,ui_focus,ui_page;
-/* The entry goes straight to the full screen. Not while the CIC is still opening the page: with the first
- * car data after LAUNCH_MS, which comes on the HMI thread. Without data in time the row "Open xDrive" stays. */
+/* The main page starts on the switch. A second push that was meant for the menu or for Back must not turn it. */
+#define SETTLE_MS 700
+static long ui_page_at=-SETTLE_MS;
+/* The entry goes straight to the full screen. Not while the CIC is still opening the page: after TURN_MS, on the
+ * HMI thread. Where that is not possible, with the first car data after LAUNCH_MS, which a parked car may not
+ * send; without data in time the row "Open xDrive" stays. */
+#define TURN_MS 250
 #define LAUNCH_MS 200
 #define LAUNCH_LIMIT_MS 3000
 static int ui_opened=1,ui_launching; /* entered from the BMW menu; waiting to go full screen */
 static long ui_opened_at;
+static int ui_turn; /* the rows are asked for by launch_turn(), on the HMI thread */
 static long ui_now(void)
 {
     struct timespec t;
@@ -48,17 +55,31 @@ static int page_now(void)
     return p;
 }
 
-/* A new page always starts on its first row (Back or Cancel), so a double push cannot confirm. */
+/* A new page always starts on its first row (Back or Cancel), so a double push cannot confirm. The main page
+ * comes back on the row that was left; its state and speed are part of the car and cannot be chosen. */
 static void sync_page(void)
 {
     int p=page_now();
-    if(p!=ui_page) { ui_page=p; ui_focus=0; }
+    if(p!=ui_page) {
+        ui_focus=p!=XD_MAIN?0:ui_page==XD_FAULT?FAULTS:ui_page==XD_VTG?VTG:TOGGLE;
+        ui_page=p;
+        ui_page_at=ui_now();
+    }
+    if(p==XD_MAIN && ui_focus<TOGGLE) ui_focus=TOGGLE;
+    if(p==XD_MAIN && ui_focus>LANGUAGE) ui_focus=LANGUAGE;
+}
+/* The reader follows the torque while the car is on the screen. */
+static void car_watch(int on)
+{
+    pthread_mutex_lock(&state_lock);
+    if(car_shown!=on) { car_shown=on; if(on) torque_due=0; pthread_cond_signal(&wake); }
+    pthread_mutex_unlock(&state_lock);
 }
 
 static void *ui_main(void *unused)
 {
     static char text[XD_ROWS][CICFW_ROW_MAX];
-    static XdMsg sent[XD_ROWS],head;
+    static XdMsg sent[XD_ROWS],head,car[XD_CAR_TEXTS],car_sent[XD_CAR_TEXTS];
     static int style[XD_ROWS];
     int pair[2],i,n,old=0,was=0,status;
     char path[1200],fd[16],parent[24];
@@ -81,7 +102,7 @@ static void *ui_main(void *unused)
     for(;;) {
         int stop,shown,focus,page,letters;
         XdMsg m;
-        if(waitpid(pid,&status,WNOHANG)==pid) { close(pair[0]); record("Full screen ended; using the BMW list"); goto failed; }
+        if(waitpid(pid,&status,WNOHANG)==pid) { close(pair[0]); car_watch(0); record("Full screen ended; using the BMW list"); goto failed; }
         n=rows(&current,text,XD_ROWS);
         pthread_mutex_lock(&ui_lock);
         sync_page();
@@ -89,14 +110,18 @@ static void *ui_main(void *unused)
         stop=ui_stop; shown=ui_shown; focus=ui_focus; page=ui_page;
         pthread_mutex_unlock(&ui_lock);
         if(stop) break;
+        car_watch(shown && page==XD_MAIN);
         memset(&m,0,sizeof m);
         pthread_mutex_lock(&state_lock);
         letters=lang_now()>LANG_IT?XD_LETTERS:0;
         for(i=0;i<n;i++) style[i]=row_style(page,i)|letters;
         m.kind=XD_TITLE; m.page=page; m.style=letters;
         snprintf(m.text,sizeof m.text,"%s",page_title(page));
+        for(i=0;i<XD_CAR_TEXTS;i++) { car_message(i,&car[i]); car[i].style=letters; }
         pthread_mutex_unlock(&state_lock);
         if(shown && (!was || memcmp(&m,&head,sizeof m)) && send(pair[0],&m,sizeof m,0)==sizeof m) head=m;
+        if(shown && page==XD_MAIN) for(i=0;i<XD_CAR_TEXTS;i++)
+            if((!was || memcmp(&car[i],&car_sent[i],sizeof m)) && send(pair[0],&car[i],sizeof m,0)==sizeof m) car_sent[i]=car[i];
         if(shown) {
             for(i=0;i<n;i++) {
                 memset(&m,0,sizeof m);
@@ -115,6 +140,7 @@ static void *ui_main(void *unused)
         }
         usleep(50000);
     }
+    car_watch(0);
     close(pair[0]);
     kill(pid,SIGTERM);
     while(waitpid(pid,&status,0)<0 && errno==EINTR) {}
@@ -142,7 +168,8 @@ static void ui_key(const CicFwKeyEventV1 *k)
     else ui_focus+=step;
     if(ui_focus>=n) ui_focus=n-1;
     if(ui_focus<0) ui_focus=0;
-    if(k->key==CICFW_KEY_PUSH) row=ui_focus;
+    sync_page(); /* within the rows of the main page */
+    if(k->key==CICFW_KEY_PUSH && !(ui_page==XD_MAIN && ui_focus==TOGGLE && ui_now()-ui_page_at<SETTLE_MS)) row=ui_focus;
     if(k->key==CICFW_KEY_BACK) {
         if(ui_page==XD_MAIN) host->request_leave_fullscreen(host->ctx);
         else row=0; /* Back, or Cancel */
@@ -156,14 +183,27 @@ static void ui_key(const CicFwKeyEventV1 *k)
     }
 }
 
+static void ui_open(void);
+/* CFW asks for the rows only while the entry of xDrive is still in front, so that nothing opens over another menu. */
+static void launch_turn(void)
+{
+    ui_turn=1;
+    if(host->refresh) host->refresh(host->ctx);
+    ui_turn=0;
+}
 static int ui_rows(void *p,char out[][CICFW_ROW_MAX],int max)
 {
+    int opened,go;
     if(!ui_usable()) return rows_for(1,out,max);
     (void)p;
     if(max<1) return 0;
     pthread_mutex_lock(&ui_lock);
-    if(ui_opened) { ui_opened=0; ui_launching=1; ui_opened_at=ui_now(); }
+    opened=ui_opened;
+    if(opened) { ui_opened=0; ui_launching=1; ui_opened_at=ui_now(); }
+    go=ui_turn && ui_launching && !ui_shown;
     pthread_mutex_unlock(&ui_lock);
+    if(opened) turn_after(host->native_app,launch_turn,TURN_MS);
+    if(go) ui_open();
     pthread_mutex_lock(&state_lock);
     bmw_list=1;
     snprintf(out[0],CICFW_ROW_MAX,"%s",T("Open xDrive","Abrir xDrive","xDrive \xc3\xb6" "ffnen","Ouvrir xDrive","Apri xDrive",
@@ -182,6 +222,7 @@ static void ui_open(void)
     if(!ui_running) { ui_stop=0; ui_running=!pthread_create(&ui_thread,NULL,ui_main,NULL); }
     ui_shown=ui_running;
     ui_focus=0;
+    ui_page_at=ui_now();
     go=ui_running;
     pthread_mutex_unlock(&ui_lock);
     if(go) host->enter_fullscreen(host->ctx);

@@ -115,6 +115,14 @@ static const char *service_label(void)
     }
 }
 
+/* Whole km/h; below 10 with the tenth, because the smallest speed already stops a change. */
+static const char *shown_speed(char *out,size_t size)
+{
+    if(speed<100) return speed_text(out,size,speed);
+    snprintf(out,size,"%d",(speed+5)/10);
+    return out;
+}
+
 /* bmw: for the BMW list, see lang.h. */
 static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
 {
@@ -197,7 +205,7 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
                 "Snelheid","Velocidade","Prędkość","Скорость"));
         else ROW("%s: %s km/h",T("Speed","Velocidad",
                 "Geschwindigkeit","Vitesse","Velocità",
-                "Snelheid","Velocidade","Prędkość","Скорость"),speed_text(at,sizeof at,speed));
+                "Snelheid","Velocidade","Prędkość","Скорость"),shown_speed(at,sizeof at));
         ROW("%s",toggle_label());
         /* Still shown as on when it was set before, so that it can be turned off. */
         ROW("%s: %s",T("Disable at startup","Desactivar al arrancar",
@@ -209,18 +217,18 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
                 "niet beschikbaar","indisponível","niedostępne","недоступно"):
                 T("off","desactivado","aus","inactif","spento",
                 "uit","desligado","wył.","выкл."));
-        if(current.fault_count<0) ROW("%s: " DASH,T("Faults","Averías",
-                "Fehler","Défauts","Guasti",
-                "Fouten","Erros","Błędy","Ошибки"));
-        else ROW("%s: %d",T("Faults","Averías",
-                "Fehler","Défauts","Guasti",
-                "Fouten","Erros","Błędy","Ошибки"),current.fault_count);
-        ROW("%s",T("VTG details","Datos VTG",
-                "VTG-Daten","Données VTG","Dati VTG",
-                "VTG-gegevens","Dados VTG","Dane VTG","Данные VTG"));
+        if(current.fault_count<0) ROW("%s: " DASH,T("DSC faults","Averías del DSC",
+                "DSC-Fehler","Défauts DSC","Guasti DSC",
+                "DSC-fouten","Erros DSC","Błędy DSC","Ошибки DSC"));
+        else ROW("%s: %d",T("DSC faults","Averías del DSC",
+                "DSC-Fehler","Défauts DSC","Guasti DSC",
+                "DSC-fouten","Erros DSC","Błędy DSC","Ошибки DSC"),current.fault_count);
+        ROW("%s",T("Transfer case","Caja de transferencia",
+                "Verteilergetriebe","Boîte de transfert","Ripartitore",
+                "Verdeelbak","Caixa de transferência","Skrzynia rozdzielcza","Раздаточная коробка"));
         ROW("%s: %s",T("Language","Idioma","Sprache","Langue","Lingua",
                 "Taal","Idioma","Język","Язык"),bmw_list && lang_choice==LANG_RU && lang_now()!=LANG_RU?"Russian":lang_names[lang_choice%LANGS]);
-        if((check_off || check_on) && !stopped(now)) ROW("%s",T("Waiting for zero speed","Esperando velocidad cero",
+        if(((check_off && current.lmv!=0) || (check_on && current.lmv!=1)) && !stopped(now)) ROW("%s",T("Waiting for zero speed","Esperando velocidad cero",
                 "Warten auf Stillstand","En attente de l'arrêt","In attesa di arresto",
                 "Wachten op stilstand","À espera de velocidade zero","Czekam na zatrzymanie","Ожидание остановки"));
         else if(notice==LMV_REJECTED) ROW("%s (%02X)",T("Rejected by the car","Rechazado por el coche",
