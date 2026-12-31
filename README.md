@@ -224,7 +224,8 @@ Needs [CFW](https://github.com/pyr097/cic-plugin-framework) 0.12.0 or later and 
 
 1. Install CFW first, if the car does not have it yet: follow the steps of
    [CFW](https://github.com/pyr097/cic-plugin-framework).
-2. [Build](#building) the ZIP of this app, extract it to the root of a FAT32 USB stick and insert it with the CIC running.
+2. Extract the ZIP of the [latest release](https://github.com/pyr097/cic-xdrive/releases/latest) to the root of a FAT32 USB stick and insert it
+   with the CIC running. You can also [build it yourself](#building).
 3. Open **Settings > CFW** and install or update **xDrive**. It replaces the original xDrive, because both use the same app id.
    **Disable at startup** keeps its setting.
 4. Restart the CIC, then open **Vehicle information > xDrive**. The first read starts on its own.
@@ -285,7 +286,7 @@ python build.py
 It writes `out/xDrive-<version>.zip`. With the USB ZIP of CFW as argument it also writes one package with both:
 
 ```powershell
-python build.py CFW-0.12.4-usb.zip
+python build.py CFW-0.12.5-usb.zip
 ```
 
 The tests need a PC GCC with pthreads, such as MinGW:
