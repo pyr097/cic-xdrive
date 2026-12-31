@@ -1,6 +1,7 @@
 #include "module.c"
 #include <assert.h>
-void bd_moip_transport(BdTransport *t) { (void)t; }
+void xd_link(BdTransport *t,void (*log)(const char *),int (*go)(void),const volatile int *c) { (void)t;(void)log;(void)go;(void)c; }
+void xd_link_own(int on) { (void)on; }
 static int logs,refreshes;
 static void capture(void *ctx,const char *s){ (void)ctx;assert(*s);logs++; }
 static void refresh(void *ctx){(void)ctx;refreshes++;}

@@ -4,7 +4,8 @@
 #include "look.h"
 #include "screen_draw.h"
 #include <assert.h>
-void bd_moip_transport(BdTransport *t) { (void)t; }
+void xd_link(BdTransport *t,void (*log)(const char *),int (*go)(void),const volatile int *c) { (void)t;(void)log;(void)go;(void)c; }
+void xd_link_own(int on) { (void)on; }
 static void quiet(void *ctx,const char *s) { (void)ctx; (void)s; }
 static const char *folder;
 static int bad,wide;
@@ -78,7 +79,7 @@ int main(int argc,char **argv)
             current.uds=0; current.dsc_id=0xbca; current.lmv=1; current.transfer_id=0x950;
             check_off=1; speed=423; shot("cancel",XD_MAIN,2); check_off=0; speed=0;
             last_nrc=0x22;
-            for(i=LMV_STOPPED;i<=LMV_UNVERIFIED;i++) { notice=i; shot(i==LMV_REJECTED?"rejected":"notice",XD_MAIN,2); }
+            for(i=LMV_STOPPED;i<=LMV_BUSY;i++) { if(i==LMV_UNSUPPORTED) continue; notice=i; shot(i==LMV_REJECTED?"rejected":i==LMV_BUSY?"busy":"notice",XD_MAIN,2); }
             notice=LMV_NONE; current.transfer_id=0x1230;
             shot("main-lmv84",XD_MAIN,2);
             confirm_bench=1; shot("bench",XD_CONFIRM,0); confirm_bench=0; current.transfer_id=0x950;

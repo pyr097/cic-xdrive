@@ -22,7 +22,7 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.5.
-The current build is **0.8.5 Release 4** (version 0.8.5.4). Compared with the original:
+The current build is **0.8.5 Release 5** (version 0.8.5.5). Compared with the original:
 
 **Look**
 
@@ -42,6 +42,16 @@ The current build is **0.8.5 Release 4** (version 0.8.5.4). Compared with the or
 - **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, also for the new texts of 0.8.4.
 - New **Language** row after Transfer case. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
+
+**New in Release 5**
+
+- **Works better next to other apps that read the car.** Only one of them may get the diagnosis service of the CIC at a time. Readings now go through
+  the connection that CFW shares among its apps, as in Live Monitor. A change waits for its turn and keeps its connection until it is done
+  ([issue 1](https://github.com/pyr097/cic-xdrive/issues/1)).
+- **Diagnosis busy** tells when another app is using the service, instead of **No answer from the car**. The last state of xDrive stays on
+  the screen for up to 3 minutes.
+- The CFW log keeps every press of the switch and the step at which a connection failed.
+- An app that never lets go of the service can still block a change. Close it and try again.
 
 **New in Release 4**
 
@@ -135,7 +145,7 @@ The right side shows the car from above:
 - **Green** is driven, **dark** is not, and **yellow** is a change that waits. All dark means that the state is not known.
 - **Front axle**: the torque that the transfer case sends to the front. **Speed** comes from the CIC. A dash replaces a missing value.
 - The line at the top says **Waiting for zero speed** while a change is pending and the car is moving. If the car does not take a change, it says
-  **Rejected by the car** with the code of the controller, **Change not confirmed** or **No answer from the car**.
+  **Rejected by the car** with the code of the controller, **Change not confirmed** or **No answer from the car**. **Diagnosis busy** means that another app is using the diagnosis service.
 
 | A change waiting for the car to stop | After a rejected change |
 | --- | --- |
@@ -368,6 +378,7 @@ python tests/run.py
 | [src/letters.c](src/letters.c) | Letters that the LVGL fonts lack |
 | [src/vtg.h](src/vtg.h) | Transfer case measurement decoding and unit conversions |
 | [src/service.h](src/service.h) | xDrive on/off writes, automatic and manual DSC fault clearing |
+| [src/link.c](src/link.c) | Connection to the car: shared through CFW for readings, an own one for changes |
 | [src/scan.h](src/scan.h) | Controller identification, clutch decoding and fault retrieval |
 | [plugin.ini](plugin.ini) | CFW menu registration and module startup |
 | [tests/run.py](tests/run.py) | Desktop tests: diagnosis, settings, controller and every screen in every language |

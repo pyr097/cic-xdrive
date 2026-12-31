@@ -66,7 +66,8 @@ out:
  * the value only for the current KL15 cycle, so it is never coded permanently. */
 enum LmvResult {
     LMV_NONE, LMV_OK, LMV_SAME, LMV_STOPPED, LMV_REJECTED, LMV_FAILED,
-    LMV_UNVERIFIED, LMV_UNSUPPORTED
+    LMV_UNVERIFIED, LMV_UNSUPPORTED,
+    LMV_BUSY                        /* no connection to the diagnosis service: nothing was sent */
 };
 
 static unsigned last_nrc;            /* code of the last rejected write */
@@ -76,6 +77,9 @@ static int lmv_dsc(unsigned long id)
 {
     return id==0xf1060 || id==0xf1620 || id==0xf1860 || id==0xf1bd0 || id==0xf2510 || id==0xf2850;
 }
+
+/* -2 = the car network is off, so the car really does not answer. */
+static enum LmvResult no_link(int rc) { return rc==-2?LMV_FAILED:LMV_BUSY; }
 
 static int lmv_supported(const Snapshot *s)
 {
@@ -96,7 +100,7 @@ static enum LmvResult lmv_write(BdTransport *t,Logger log,const Snapshot *s,int 
         return LMV_UNSUPPORTED;
     if(s->lmv==want) return LMV_SAME;
     if(!stationary()) return LMV_STOPPED;
-    if(t->open(t->ctx,0)) return LMV_FAILED;
+    if((rc=t->open(t->ctx,1))!=0) return no_link(rc);
     if(identify(t,log,0x29,1)!=s->dsc_id) goto out;
     if(!stationary()) { result=LMV_STOPPED; goto out; }
     q[3]=(unsigned char)want;
@@ -134,7 +138,7 @@ static enum LmvResult dxc_write(BdTransport *t,Logger log,const Snapshot *s,int 
     *now=-1;
     if(!dxc_supported(s) || (want!=0 && want!=1)) return LMV_UNSUPPORTED;
     if(!stationary()) return LMV_STOPPED;
-    if(t->open(t->ctx,0)) return LMV_FAILED;
+    if((rc=t->open(t->ctx,1))!=0) return no_link(rc);
     if(identify(t,log,0x29,0)!=s->dsc_id) goto out;
     if(!stationary()) { result=LMV_STOPPED; goto out; }
     q[2]=want?0:1;
@@ -194,7 +198,7 @@ static enum LmvResult bench_write(BdTransport *t,Logger log,const Snapshot *s,in
     if(!bench_supported(s) || (want!=0 && want!=1)) return LMV_UNSUPPORTED;
     if(s->lmv==want) return LMV_SAME;
     if(!stationary()) return LMV_STOPPED;
-    if(t->open(t->ctx,0)) return LMV_FAILED;
+    if((rc=t->open(t->ctx,1))!=0) return no_link(rc);
     if(identify(t,log,0x19,0)!=s->transfer_id) goto out;
     if(!stationary()) { result=LMV_STOPPED; goto out; }
     rc=bench_send(t,log,want,&nrc);

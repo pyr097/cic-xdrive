@@ -237,6 +237,9 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
         else if(notice==LMV_UNVERIFIED) ROW("%s",T("Change not confirmed","Cambio sin confirmar",
                 "Änderung nicht bestätigt","Changement non confirmé","Modifica non confermata",
                 "Wijziging niet bevestigd","Alteração não confirmada","Zmiana niepotwierdzona","Изменение не подтверждено"));
+        else if(notice==LMV_BUSY) ROW("%s",T("Diagnosis busy","Diagnóstico ocupado",
+                "Diagnose belegt","Diagnostic occupé","Diagnosi occupata",
+                "Diagnose bezet","Diagnóstico ocupado","Diagnostyka zajęta","Диагностика занята"));
         else if(notice==LMV_FAILED) ROW("%s",T("No answer from the car","El coche no responde",
                 "Keine Antwort vom Auto","Pas de réponse de la voiture","Nessuna risposta dall'auto",
                 "Geen antwoord van de auto","Sem resposta do carro","Brak odpowiedzi auta","Нет ответа от машины"));

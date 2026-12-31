@@ -37,9 +37,9 @@ bd=root/"third_party/bmw-diagnostics"
 fw=root/"third_party/cfw"
 objs=[]
 print("module",flush=True)
-for src in [root/"src/module.c",bd/"proto.c",bd/"transport_moip.c",bd/"moip.c"]:
+for src in [root/"src/module.c",bd/"proto.c",bd/"transport_moip.c",bd/"moip.c",root/"src/link.c",fw/"diag/client.c"]:
     obj=out/(src.stem+".o")
-    run("ntosh-gcc-3.3.5",[*cc,"-D_QNX_SOURCE","-DXD_FULLSCREEN","-std=gnu99","-Wall","-Werror","-Os","-fPIC",f"-I{root/'src'}",f"-I{fw}",f"-I{bd}","-c",src,"-o",obj])
+    run("ntosh-gcc-3.3.5",[*cc,"-D_QNX_SOURCE","-DXD_FULLSCREEN","-std=gnu99","-Wall",*([] if src.name=="client.c" else ["-Werror"]),"-Os","-fPIC",f"-I{root/'src'}",f"-I{fw}",f"-I{bd}","-c",src,"-o",obj])
     objs.append(obj)
 run("ntosh-gcc-3.3.5",[*cc,*objs,"-shared","-Wl,-z,defs","-lsocket","-o",so])
 # Full-screen renderer, with LVGL inside. LVGL does not change: its objects are kept for the next build.

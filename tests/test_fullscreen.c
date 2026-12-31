@@ -5,7 +5,8 @@
 static int left,entered;
 static const unsigned char known_language[]={0,1,0,0,0,2}; /* what CFW sends on every entry */
 static const unsigned char car_parcel[16]={0xa0,0x5c,0x12,0x08}; /* a Parcel of the CIC starts with a pointer */
-void bd_moip_transport(BdTransport *t) { (void)t; }
+void xd_link(BdTransport *t,void (*log)(const char *),int (*go)(void),const volatile int *c) { (void)t;(void)log;(void)go;(void)c; }
+void xd_link_own(int on) { (void)on; }
 static void quiet(void *ctx,const char *s) { (void)ctx; (void)s; }
 static void leave(void *ctx) { (void)ctx; left++; }
 static void enter(void *ctx) { (void)ctx; entered++; }

@@ -21,7 +21,17 @@ static int has(const char *s)
     pthread_mutex_unlock(&text_lock);
     return found;
 }
-static int begin(void *ctx,int clear){(void)ctx;(void)clear;return 0;}
+static volatile int taken;          /* another app has the diagnosis service */
+static int opened_own,own_mode;
+static int (*go_on)(void);
+static int begin(void *ctx,int own)
+{
+    struct timespec tick={0,20000000};
+    (void)ctx;
+    opened_own=own || own_mode;
+    while(taken) { if(!opened_own || !go_on()) return -3; nanosleep(&tick,NULL); }
+    return 0;
+}
 static void end(void *ctx){(void)ctx;}
 static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
  unsigned char *r,unsigned *n,unsigned *nrc,unsigned ms)
@@ -38,6 +48,7 @@ static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
     if(q[0]==0x18) { memcpy(r,"\x58\0",2);*n=2;return 0; }
     assert(q[0]!=0x31);                 /* the DSC job does nothing on this car */
     if(q[0]==0x2e) {
+        assert(opened_own);             /* a change never goes over the shared connection */
         assert(addr==0x19 && len==8 && q[1]==0xf0 && q[2]==0x16);
         writes++;
         passive=q[3];
@@ -56,8 +67,11 @@ static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
     r[3]=value>>8;r[4]=value&255;
     return 0;
 }
-void bd_moip_transport(BdTransport *t)
+void xd_link_own(int on) { own_mode=on; }
+void xd_link(BdTransport *t,void (*log)(const char *),int (*go)(void),const volatile int *c)
 {
+    (void)log;(void)c;
+    go_on=go;
     memset(t,0,sizeof *t);
     t->open=begin;t->query=query;t->close=end;
 }
@@ -124,6 +138,45 @@ int main(void)
     choose(NULL,TOGGLE);
     assert(wait_for("Torque after: VTG=1230 xDrive=on target=100 actual=100",0));
     assert(writes==2 && !passive);
+    /* The service is taken: the readings stay, the screen says why, and the change waits its turn. */
+    choose(NULL,VTG); choose(NULL,0);
+    assert(wait_for("Torque after",0));
+    forget();
+    taken=1;
+    choose(NULL,FAULTS);
+    assert(wait_for("MOIP unavailable: no connection to the diagnosis service, open=-3",0));
+    nanosleep(&(struct timespec){0,300000000},NULL);
+    choose(NULL,0);
+    pthread_mutex_lock(&state_lock);
+    assert(current.dsc_id==0xbca && current.transfer_id==0x1230 && current.lmv==1 && notice==LMV_BUSY && !current.vtg.valid);
+    assert(monitoring);
+    good_time-=KEEP_SECONDS+1;
+    pthread_mutex_unlock(&state_lock);
+    forget();
+    choose(NULL,FAULTS);
+    assert(wait_for("MOIP unavailable",0));
+    nanosleep(&(struct timespec){0,300000000},NULL);
+    choose(NULL,0);
+    pthread_mutex_lock(&state_lock);
+    assert(!current.dsc_id && current.lmv<0);
+    pthread_mutex_unlock(&state_lock);
+    choose(NULL,TOGGLE);                /* nothing known: a disable, which waits */
+    assert(has("Button: disable, xDrive=unknown speed=0"));
+    nanosleep(&(struct timespec){0,300000000},NULL);
+    assert(rows(NULL,list,32)==8 && !strcmp(list[7],"Diagn\xc3\xb3stico ocupado") && !strcmp(list[2],"Cancelar cambio"));
+    assert(writes==2);
+    choose(NULL,TOGGLE);
+    assert(wait_for("Button: cancel",0) && !check_off);
+    taken=0;
+    nanosleep(&(struct timespec){0,300000000},NULL);
+    forget();
+    choose(NULL,FAULTS);
+    assert(wait_for("ECU=29 req=1802FFFF",0));
+    nanosleep(&(struct timespec){0,300000000},NULL);
+    choose(NULL,0);
+    pthread_mutex_lock(&state_lock);
+    assert(current.lmv==1 && notice==LMV_NONE && !missed && writes==2);
+    pthread_mutex_unlock(&state_lock);
     choose(NULL,LANGUAGE);
     stop(self); /* a change is saved even when leaving at once */
     assert(load_language()==LANG_EN);

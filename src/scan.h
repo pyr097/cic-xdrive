@@ -10,6 +10,7 @@ typedef struct {
     BdDtc faults[128];
     unsigned long dsc_id;
     int lmv,clutch;
+    int unreached;                  /* result of open when the scan got no connection, 0 = it did */
     unsigned long transfer_id;
 } Snapshot;
 typedef void (*Logger)(const char *);
@@ -32,6 +33,7 @@ static int request(BdTransport *t, Logger log, unsigned addr,
     unsigned n=0, nrc=0;
     int rc=t->query(t->ctx,addr,q,len,r,&n,&nrc,1600);
     log_reply(log,addr,q,len,rc,nrc,r,n);
+    if(rc<0 && t->status && t->status(t->ctx)[0]) log(t->status(t->ctx));
     return rc ? 0 : (int)n;
 }
 
@@ -147,7 +149,9 @@ static void scan(BdTransport *t, Logger log, Snapshot *s,int details)
     n=t->open(t->ctx,0);
     if(t->status && t->status(t->ctx)[0]) log(t->status(t->ctx));
     if(n) {
-        log("MOIP unavailable");
+        snprintf(line,sizeof line,"MOIP unavailable: no connection to the diagnosis service, open=%d",n);
+        log(line);
+        s->unreached=n;
         return;
     }
     id=identify(t,log,0x29,0);
