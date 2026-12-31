@@ -56,7 +56,8 @@ The current build is **0.8.5 Release 1** (version 0.8.5.1). Compared with the or
 - It builds on its own, without the CFW source next to it.
 - Repeated builds are much faster, because the graphics library is compiled only once.
 
-What the app sends to the car, and when, is the same as in the original (0.8.5). This fork has been tested on a PC only, not yet in a car.
+What the app sends to the car, and when, is the same as in the original (0.8.5). The app is tested on a PC and in a car. The disconnect itself is not confirmed yet: see
+[disabling xDrive](#disabling-xdrive).
 
 ## Which cars can do what
 
