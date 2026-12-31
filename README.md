@@ -10,6 +10,8 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 ![xDrive main page](docs/images/main.png)
 
+**More for your CIC:** live engine data and fault codes, Android Auto and CarPlay, [see below](#more-for-your-cic).
+
 > **Changing the state of a safety controller can have consequences for the vehicle.** The xDrive write and the automatic fault
 > clear have not yet been confirmed on a car. You use this plugin at your own risk, and nothing here has been validated by BMW.
 
@@ -203,6 +205,18 @@ other CIC.
 | 800 x 480, main page | 800 x 480, VTG details |
 | --- | --- |
 | ![Main page on an 800 x 480 CIC](docs/images/main-800.png) | ![Transfer case readings on an 800 x 480 CIC](docs/images/vtg-800.png) |
+
+## More for your CIC
+
+| Live Monitor | CFW, the app manager |
+| --- | --- |
+| [![Live Monitor: power and torque gauges](https://raw.githubusercontent.com/pyr097/cic-live-monitor/main/docs/images/drive-gauges.png)](https://github.com/pyr097/cic-live-monitor) | [![CFW: the app manager with the installed apps](https://raw.githubusercontent.com/pyr097/cic-plugin-framework/main/docs/images/manager-installed.png)](https://github.com/pyr097/cic-plugin-framework) |
+
+- **[Live Monitor](https://github.com/pyr097/cic-live-monitor)**: live engine data, particulate filter and fault codes, full screen.
+- **[CFW](https://github.com/pyr097/cic-plugin-framework)**: the app manager that xDrive and Live Monitor run on. It installs, updates and removes the apps on the CIC.
+- **[Android Auto](https://github.com/pyr097/bmw-cic-androidauto)** and **[CarPlay](https://github.com/pyr097/bmw-cic-mmi)**, by cable or wireless. Each needs a stick of its own, apart from CFW.
+
+**[USB Suite](https://github.com/pyr097/bmw-cic-usb-suite)**, a Windows app, makes the stick for any of these projects, always with the latest versions.
 
 ## Installation
 
