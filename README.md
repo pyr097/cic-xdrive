@@ -21,8 +21,8 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 ## What's new:
 
-This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.5.
-The current build is **0.8.5 Release 5** (version 0.8.5.5). Compared with the original:
+This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.7.
+The current build is **0.8.7 Release 1** (version 0.8.7.1). Compared with the original:
 
 **Look**
 
@@ -43,7 +43,15 @@ The current build is **0.8.5 Release 5** (version 0.8.5.5). Compared with the or
 - New **Language** row after Transfer case. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
 
-**New in Release 5**
+**New in 0.8.7 Release 1** (from the original 0.8.6 and 0.8.7)
+
+- **X5 E70 whose transfer case has no test bench mode** (LMV_84 with DSC `0BC5`): the clutch is opened through the DSC, after a question and only at
+  zero speed. The warning lights of ABS, DSC and the brakes come on. [Read this first](#lmv_84-x1-e84-and-x5-e70-40d).
+- **Fewer changes and readings that fail without a reason.** A message of the CIC about an earlier reply (MOST error `04/0C`) no longer ends a request
+  of the connection of the app's own.
+- The original's fix that lets the commands reach the car was already here, since 0.8.5 Release 2.
+
+**New in 0.8.5 Release 5**
 
 - **Works better next to other apps that read the car.** Only one of them may get the diagnosis service of the CIC at a time. Readings now go through
   the connection that CFW shares among its apps, as in Live Monitor. A change waits for its turn and keeps its connection until it is done
@@ -53,7 +61,7 @@ The current build is **0.8.5 Release 5** (version 0.8.5.5). Compared with the or
 - The CFW log keeps every press of the switch and the step at which a connection failed.
 - An app that never lets go of the service can still block a change. Close it and try again.
 
-**New in Release 4**
+**New in 0.8.5 Release 4**
 
 - **New main page.** The car shows what drives it: green wheels and shafts are driven, dark ones are not, and yellow ones are about to change.
   Beside it are the torque of the front axle and the speed.
@@ -65,13 +73,13 @@ The current build is **0.8.5 Release 5** (version 0.8.5.5). Compared with the or
 - While the main page is open, the app also reads the torque of the transfer case every few seconds, as its own page does. The commands
   that switch xDrive are the same as before.
 
-**New in Release 3**
+**New in 0.8.5 Release 3**
 
 - **5 Series E60 and E61 with xDrive** (DSC `0BC2`) can be switched. BMW's own file for this DSC has the same command as for the other E series
   cars. It has not been tried in a car.
 - The switching commands, their answers and the readings of the transfer case were compared with BMW's own diagnosis files on a PC. They are the same.
 
-**New in Release 2**
+**New in 0.8.5 Release 2**
 
 - **Switching xDrive now reaches the car.** In every version before, also the original, a filter inside the app stopped its own command, and
   the screen said **No answer from the car**. Found and fixed by [Jpo805](https://github.com/Jpo805). Only the exact commands
@@ -94,7 +102,7 @@ The current build is **0.8.5 Release 5** (version 0.8.5.5). Compared with the or
 - It builds on its own, without the CFW source next to it.
 - Repeated builds are much faster, because the graphics library is compiled only once.
 
-The commands to the car are the same as in the original (0.8.5). Unlike there, the ones that switch xDrive are really sent. The app is tested on a PC and in a car. Compatibility with other cars and CIC versions comes from the
+The commands to the car are the same as in the original (0.8.7). The app is tested on a PC and in a car. Compatibility with other cars and CIC versions comes from the
 original project.
 Before you switch xDrive off, read [disabling xDrive](#disabling-xdrive).
 
@@ -105,7 +113,7 @@ Before you switch xDrive off, read [disabling xDrive](#disabling-xdrive).
 | F series DSC `0F1060` (F01, F10, F11), `0F1620`, `0F1860`, `0F1BD0`, `0F2510`, `0F2850` | yes | yes |
 | Any other F series DSC that answers the state, in a car with a transfer case | yes | yes |
 | E series DXC `0BC1`, `0BC2` (E60, E61), `0BC5`, `0BC8`, `0BC9`, `0BCA` with transfer case VGSG70 or VGSG90 | yes | yes |
-| E series with transfer case LMV_84 (X1 E84, X5 E70 40d) | yes | [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d) only, asked every time, not at startup |
+| E series with transfer case LMV_84 (X1 E84, X5 E70 40d) | yes | [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d) only, or the DSC on an E70 without it; asked every time, not at startup |
 | Any other | as far as the unit gives it | **no** |
 
 Where switching is not possible, the row reads **Switching: not on this car** and **Disable at startup** reads **not available**.
@@ -133,7 +141,7 @@ The controller found is shown on the **Transfer case** page. **No car has confir
 
 | Row | What it does |
 | --- | --- |
-| **xDrive** | A switch: on is all-wheel drive, off is rear-wheel drive. The change is written at zero speed and verified. While one is pending, press again to cancel it. A rejected change is not repeated, and one without an answer is tried three times. Once xDrive is off, the app switches it off again if the car turns it back on. With the LMV_84 it is the [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d), after a question. |
+| **xDrive** | A switch: on is all-wheel drive, off is rear-wheel drive. The change is written at zero speed and verified. While one is pending, press again to cancel it. A rejected change is not repeated, and one without an answer is tried three times. Once xDrive is off, the app switches it off again if the car turns it back on. With the LMV_84 it is the [test bench mode](#lmv_84-x1-e84-and-x5-e70-40d) or, on some E70, the DSC, after a question. |
 | **Disable at startup** | Every start disables xDrive, beginning right away when it is switched on. Not available with the LMV_84. |
 | **DSC faults** | Number of codes in the DSC. Opens the fault list and the clearing. |
 | **Transfer case** | Opens the transfer case page and requests a full reading. |
@@ -170,6 +178,7 @@ With the DSC functions (all but the LMV_84) the change lasts for the current ign
 | F | DSC `0F1060` · `0F1620` · `0F1860` · `0F1BD0` · `0F2510` · `0F2850`, and any other that answers `22 DB E1` in a car with a transfer case | UDS `2E DB E1 00` off, `01` on (`LMV_FUNKTION`) | Read back `22 DB E1` |
 | E with VGSG70 or VGSG90 | DXC `0BC1` · `0BC2` · `0BC5` · `0BC8` · `0BC9` · `0BCA` | KWP `31 20 01` clutch passive, `31 20 00` active (`STEUERN_KUPPLUNG`) | Reply `71 20 xx` |
 | E with LMV_84 (`1230`: E84, E70 40d) | Transfer case `0x19` | `2E F0 16 01 FF 01 4E 10` clutch open, `2E F0 16 00 FF 00 4E 20` normal (`STEUERN_PRUEFSTAND`) | Read back `22 40 12` |
+| E70 with LMV_84 that answers `7F 22 31` to `22 40 12`, DXC `0BC5` | DSC `0x29` | KWP `31 20 01` clutch passive, `31 20 00` active, after a confirmation | Reply `71 20 xx` |
 
 If the car has none of these functions, the screen says **Switching: not on this car**.
 
@@ -177,7 +186,7 @@ After a verified change through the DSC the plugin waits two seconds, reads the 
 
 ### LMV_84: X1 E84 and X5 E70 40d
 
-On these cars the transfer case controls its own clutch and ignores the request to the DSC. The app uses the **test bench mode** of
+On these cars the transfer case controls its own clutch, and most ignore the request to the DSC. The app uses the **test bench mode** of
 the transfer case instead, a workshop function that keeps the clutch open. The normal control of the front axle stops while it is on.
 **It has not been tested on a car.**
 
@@ -188,6 +197,18 @@ the transfer case instead, a workshop function that keeps the clutch open. The n
 - If the state cannot be read back, the app sends the normal mode again.
 - Switch **xDrive** on before you leave the area. Whether the mode ends with the ignition is not documented.
 - The DSC faults are not cleared after the change.
+
+**E70 without the test bench mode.** Some LMV_84 refuse that mode (`7F 22 31`). On an E70 with DSC `0BC5` the app then uses the clutch command of the
+DSC, with the same rules: a closed area, a question every time, zero speed, never at startup. One owner reported that his DSC takes the command.
+This app has only been tried with it on a PC.
+
+- **While xDrive is off, the ABS, DSC, parking brake and brake warning lights are on** and the DSC stores the fault `5DE8`. Treat ABS and stability
+  control as not working.
+- If the DSC does not confirm the change, the app sends the normal state again, up to three times.
+- The app remembers the state, because it cannot be read. After an ignition change it can be out of date.
+
+![Question before the DSC opens the clutch](docs/images/e70-confirm.png)
+
 
 ## DSC fault codes
 
@@ -357,7 +378,7 @@ python build.py
 It writes `out/xDrive-<version>.zip`. With the USB ZIP of CFW as argument it also writes one package with both:
 
 ```powershell
-python build.py CFW-0.12.5-usb.zip
+python build.py CFW-0.12.7-usb.zip
 ```
 
 The tests need a PC GCC with pthreads, such as MinGW:

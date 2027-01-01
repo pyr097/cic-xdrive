@@ -82,7 +82,10 @@ int main(int argc,char **argv)
             for(i=LMV_STOPPED;i<=LMV_BUSY;i++) { if(i==LMV_UNSUPPORTED) continue; notice=i; shot(i==LMV_REJECTED?"rejected":i==LMV_BUSY?"busy":"notice",XD_MAIN,2); }
             notice=LMV_NONE; current.transfer_id=0x1230;
             shot("main-lmv84",XD_MAIN,2);
-            confirm_bench=1; shot("bench",XD_CONFIRM,0); confirm_bench=0; current.transfer_id=0x950;
+            confirm_bench=1; shot("bench",XD_CONFIRM,0);
+            { unsigned long dsc=current.dsc_id; current.dsc_id=0xbc5; current.bench_refused=1; shot("bench-dsc",XD_CONFIRM,0);
+              current.dsc_id=dsc; current.bench_refused=0; }
+            confirm_bench=0; current.transfer_id=0x950;
             current.lmv=0; check_off=automatic=save_error=1; speed=420;
             current.lmv=1; shot("waiting",XD_MAIN,2); current.lmv=0; put_value(&current.vtg,ACTUAL,0);
             save_error=0; automatic=check_off=0; speed=0; shot("disabled",XD_MAIN,2);

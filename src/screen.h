@@ -140,12 +140,21 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
         ROW("%s",T("Cancel","Cancelar",
                 "Abbrechen","Annuler","Annulla",
                 "Annuleren","Cancelar","Anuluj","Отмена"));
-        ROW("%s",T("Test bench mode of the transfer case","Modo banco de pruebas de la caja",
-                "Prüfstandsmodus des Verteilergetriebes","Mode banc d'essai de la boîte de transfert","Modalità banco prova del ripartitore",
-                "Testbankmodus van de verdeelbak","Modo de banco de ensaio da caixa","Tryb hamowni skrzyni rozdzielczej","Стендовый режим раздатки"));
-        ROW("%s",T("Workshop function, untested","Función de taller, sin probar",
-                "Werkstattfunktion, nicht erprobt","Fonction d'atelier, non testée","Funzione da officina, non provata",
-                "Werkplaatsfunctie, niet getest","Função de oficina, não testada","Funkcja warsztatowa, nieprzetestowana","Сервисная функция, не проверена"));
+        if(dxc_lmv84(&current)) {
+            ROW("%s",T("The DSC opens the clutch","El DSC abre el embrague",
+                    "Das DSC öffnet die Kupplung","Le DSC ouvre l'embrayage","Il DSC apre la frizione",
+                    "De DSC opent de koppeling","O DSC abre a embraiagem","DSC otwiera sprzęgło","DSC открывает муфту"));
+            ROW("%s",T("ABS, DSC and brake warnings come on","Se encienden avisos de ABS, DSC y freno",
+                    "ABS-, DSC- und Bremswarnung gehen an","Alertes ABS, DSC et freins allumées","Si accendono le spie ABS, DSC e freni",
+                    "ABS-, DSC- en remwaarschuwing gaan aan","Acendem-se os avisos de ABS, DSC e travões","Zapalą się kontrolki ABS, DSC i hamulców","Загорятся лампы ABS, DSC и тормозов"));
+        } else {
+            ROW("%s",T("Test bench mode of the transfer case","Modo banco de pruebas de la caja",
+                    "Prüfstandsmodus des Verteilergetriebes","Mode banc d'essai de la boîte de transfert","Modalità banco prova del ripartitore",
+                    "Testbankmodus van de verdeelbak","Modo de banco de ensaio da caixa","Tryb hamowni skrzyni rozdzielczej","Стендовый режим раздатки"));
+            ROW("%s",T("Workshop function, untested","Función de taller, sin probar",
+                    "Werkstattfunktion, nicht erprobt","Fonction d'atelier, non testée","Funzione da officina, non provata",
+                    "Werkplaatsfunctie, niet getest","Função de oficina, não testada","Funkcja warsztatowa, nieprzetestowana","Сервисная функция, не проверена"));
+        }
         ROW("%s",T("Closed area only, never on public roads","Solo en recinto cerrado, nunca en vía pública",
                 "Nur auf abgesperrtem Gelände, nie auf der Straße","Terrain fermé uniquement, jamais sur route","Solo in area chiusa, mai su strada",
                 "Alleen op afgesloten terrein, nooit op de weg","Só em recinto fechado, nunca na estrada","Tylko na zamkniętym terenie, nigdy na drodze","Закрытая площадка, не дорога"));

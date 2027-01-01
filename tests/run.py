@@ -13,6 +13,7 @@ CASES = [
     ("test_event.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]),
     ("test_service.c", [src, bd], [bd/"proto.c"], []),
     ("test_worker.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]),
+    ("test_e70.c", [src, fw, bd], [bd/"proto.c"], ["-pthread"]),
     ("test_lmv.c", [src, bd], [bd/"proto.c"], []),
     ("test_link.c", [src, fw, bd], [], []),
     ("test_filter.c", [src, bd], [bd/"proto.c"], ["-lws2_32"] if os.name=="nt" else []),
@@ -54,4 +55,10 @@ with tempfile.TemporaryDirectory() as tmp:
                tests/name, *extra, *flags, "-o", exe]
         subprocess.run([str(c) for c in cmd], check=True)
         subprocess.run([str(exe), *args], cwd=tmp, check=True)
+    # The real transport against a simulated car: the commands must reach it.
+    driver = Path(tmp)/"wire.exe"
+    cmd = ["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", f"-I{src}", f"-I{fw}", f"-I{bd}", tests/"wire_driver.c",
+           bd/"proto.c", bd/"transport_moip.c", bd/"moip.c", "-o", driver, *(["-lws2_32"] if os.name == "nt" else [])]
+    subprocess.run([str(c) for c in cmd], check=True)
+    subprocess.run([sys.executable, str(tests/"test_wire.py"), str(driver)], check=True)
     print("all tests passed")
