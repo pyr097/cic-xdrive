@@ -15,8 +15,8 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 
 **More for your CIC:** live engine data and fault codes, Android Auto and CarPlay, [see below](#more-for-your-cic).
 
-> **Changing the state of a safety controller can have consequences for the vehicle.** The xDrive write and the automatic fault
-> clear have not yet been confirmed on a car. **While xDrive is off, the warning lights of ABS, DSC and the brakes can come on. Treat ABS
+> **Changing the state of a safety controller can have consequences for the vehicle.** [Two cars](#disabling-xdrive), both with the DSC
+> `0F1060`, have confirmed the xDrive change so far; no car with another controller has. **While xDrive is off, the warning lights of ABS, DSC and the brakes can come on. Treat ABS
 > and stability control as not working then**, and switch **xDrive** on again. You use this plugin at your own risk, and nothing here has been validated by BMW.
 
 ## What's new:
