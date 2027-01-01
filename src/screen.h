@@ -286,6 +286,14 @@ static int rows_for(int bmw,char out[][CICFW_ROW_MAX],int max)
             FIELD(ACTUAL,T("Actual torque","Par real",
                 "Istmoment","Couple réel","Coppia reale",
                 "Werkelijk koppel","Binário real","Rzeczywisty moment","Фактический момент"),"%.0f Nm");
+            FIELD(CURRENT,T("Actuator current","Corriente del actuador",
+                "Stellerstrom","Courant actionneur","Corrente attuatore",
+                "Actuatorstroom","Corrente do atuador","Prąd siłownika","Ток привода"),"%.1f A");
+            FIELD(ANGLE,T("Actuator position","Posición del actuador",
+                "Stellerposition","Position actionneur","Posizione attuatore",
+                "Actuatorpositie","Posição do atuador","Pozycja siłownika","Положение привода"),"%.2f°");
+            FIELD(VOLT_A,"KL30","%.2f V");
+            FIELD(VOLT_B,"KL30g","%.2f V");
         }
         if(id==0x950 || id==0xd60 || id==0xf1480) {
             FIELD(TARGET,T("Requested torque","Par solicitado",

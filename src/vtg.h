@@ -47,6 +47,20 @@ static void decode_e(Vtg *v,unsigned id,const unsigned char *b,unsigned n)
     }
 }
 
+/* LMV_84: 22 40 00 KL30 and KL30g, 22 40 0B the actuator, as the jobs STATUS_KLEMMENSPANNUNG and
+ * STATUS_AKTUATOR_MOTORREGLER read them. */
+static void decode_84(Vtg *v,unsigned id,const unsigned char *b,unsigned n)
+{
+    if(id==0 && n==4) {
+        put_value(v,VOLT_A,word(b)/512.0);
+        put_value(v,VOLT_B,word(b+2)/512.0);
+    } else if(id==0x0b && n==20) {
+        int current=(int)word(b+6),angle=(int)word(b+12);
+        put_value(v,CURRENT,(current>=32768?current-65536:current)/512.0);
+        put_value(v,ANGLE,(angle>=32768?angle-65536:angle)/64.0);
+    }
+}
+
 static void decode_f(Vtg *v,unsigned id,const unsigned char *b,unsigned n)
 {
     if(id==0 && n>=4) {

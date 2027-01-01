@@ -122,7 +122,16 @@ static void read_vtg(BdTransport *t, Logger log, Snapshot *s,int uds)
         v->faults=(int)total;
         v->stored=count>6?6:count;
     }
-    if(!uds && s->transfer_id==0x1230) { read_torque(t,log,s); return; }
+    if(!uds && s->transfer_id==0x1230) {
+        static const unsigned char did84[]={0x00,0x0b};
+        read_torque(t,log,s);
+        for(i=0;i<sizeof did84;i++) {
+            q[0]=0x22;q[1]=0x40;q[2]=did84[i];
+            n=request(t,log,0x19,q,3,r);
+            if(n>=3 && r[0]==0x62 && r[1]==0x40 && r[2]==q[2]) decode_84(v,q[2],r+3,n-3);
+        }
+        return;
+    }
     if(uds ? s->transfer_id!=0xf1480 :
        (s->transfer_id!=0x950 && s->transfer_id!=0xd60)) return;
     for(i=0;i<(uds?sizeof did:sizeof kwp) && misses<2;i++) {

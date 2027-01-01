@@ -63,6 +63,12 @@ static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
         *n=10;
         return 0;
     }
+    if(q[0]==0x22 && q[1]==0x40 && (q[2]==0 || q[2]==0x0b)) { /* 14.25 V, 14 V; 1.5 A, 90 degrees */
+        memset(r,0,23);memcpy(r,q,3);r[0]=0x62;
+        if(!q[2]) { memcpy(r+3,"\x1c\x80\x1c\0",4); *n=7; }
+        else { memcpy(r+9,"\x03\0",2); memcpy(r+15,"\x16\x80",2); *n=23; }
+        return 0;
+    }
     assert(addr==0x19 && q[0]==0x22 && q[1]==0x40 && q[2]>=2 && q[2]<=4);
     memcpy(r,q,3);r[0]=0x62;*n=5;
     value=q[2]==4?0x0200:passive?0:torque;
@@ -133,7 +139,7 @@ int main(void)
     assert(wait_for("Torque live: VTG=1230 xDrive=off target=0 actual=0 clutch=02 speed=6.0",60));
     assert(writes==1);
     assert(rows(NULL,list,32)>6);
-    assert(!strcmp(list[2],"VTG: LMV_84 1230") && !strcmp(list[7],"Par real: 0 Nm"));
+    assert(!strcmp(list[2],"VTG: LMV_84 1230") && !strcmp(list[7],"Par real: 0 Nm") && strstr(list[8],": 1.5 A") && strstr(list[9],": 90.00") && !strcmp(list[10],"KL30: 14.25 V") && !strcmp(list[11],"KL30g: 14.00 V"));
     event(NULL,CICFW_MOD_EV_VISIBILITY,0,NULL);
     nanosleep(&(struct timespec){0,300000000},NULL);
     forget();

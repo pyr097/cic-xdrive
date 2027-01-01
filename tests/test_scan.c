@@ -57,6 +57,13 @@ int main(void){
     assert(s.vtg.value[PROTECTION]==1 && s.vtg.value[MOTOR_STAGE]==1);
     assert(!(s.vtg.valid&(1u<<ANGLE)));
     memset(&s.vtg,0,sizeof s.vtg);
+    decode_84(&s.vtg,0x0b,(const unsigned char *)"\x1c\0\0\0\0\0\xff\0\0\0\0\0\xff\xc0\0\0\0\0\0\0",20);
+    assert(s.vtg.value[CURRENT]==-0.5 && s.vtg.value[ANGLE]==-1 && !(s.vtg.valid&(1u<<VOLT_A)));
+    decode_84(&s.vtg,0,(const unsigned char *)"\x1c\x80\x18\0",3); /* too short */
+    assert(!(s.vtg.valid&(1u<<VOLT_A)));
+    decode_84(&s.vtg,0,(const unsigned char *)"\x1c\x80\x18\0",4);
+    assert(s.vtg.value[VOLT_A]==14.25 && s.vtg.value[VOLT_B]==12);
+    memset(&s.vtg,0,sizeof s.vtg);
     decode_f(&s.vtg,3,(const unsigned char *)"\x01\x02\x03",3);
     decode_e(&s.vtg,3,(const unsigned char *)"\x01",1);
     assert(s.vtg.valid==(1u<<ACTUAL_Q));

@@ -46,9 +46,11 @@ The current build is **0.8.7 Release 2** (version 0.8.7.2). Compared with the or
 **New in 0.8.7 Release 2** ([issue 1](https://github.com/pyr097/cic-xdrive/issues/1))
 
 - **A change no longer waits for the app's own readings.** The torque shown on the main page left the shared connection of CFW open for 15 seconds, and
-  the change was refused meanwhile. Now CFW gives the car free at once. This needs CFW 0.12.7 Release 4; with an older one the app waits longer than before.
+  the change was refused meanwhile. Now CFW gives the car free at once. This needs the [latest CFW](https://github.com/pyr097/cic-plugin-framework/releases/latest)
+  (0.12.7 Release 4); with an older one the app waits longer than before.
 - **Cancel always cancels.** A change cancelled while the connection was still opening could be sent a moment later. Now the app asks again right before
   the command.
+- **More readings of the transfer case LMV_84** (X1 E84, X5 E70 40d): current and position of the actuator, and both supply voltages.
 - The CFW log names the version of the app at every press of the switch.
 - First reports of cars that confirm the change: [disabling xDrive](#disabling-xdrive).
 
@@ -256,8 +258,8 @@ Select **Refresh** to request a new reading or **Back** to return. Each schedule
 | Controller identification | VTG and DSC | VTG and DSC | VTG and DSC |
 | Torque | Requested and actual, Nm | Requested and actual, Nm | Requested and actual, Nm, with signal qualifiers |
 | Clutch | Operating state, fault and thermal load | Operating state and fault | Clutch stage, protection and emergency mode |
-| Actuator | Current, position, temperature and thermal load | — | Actuator stage and position status |
-| Power supply | KL30 and KL30g | — | KL30 and KL30B |
+| Actuator | Current, position, temperature and thermal load | Current and position | Actuator stage and position status |
+| Power supply | KL30 and KL30g | KL30 and KL30g | KL30 and KL30B |
 | Other readings | Oil temperature, VTG speed and engine rpm | — | Controller state |
 | Fault memory | Total and up to six codes with status | Total and up to six codes with status | Total and up to six codes with status |
 
@@ -307,7 +309,8 @@ other CIC.
 
 ## Installation
 
-Needs [CFW](https://github.com/pyr097/cic-plugin-framework) 0.12.0 or later and `REMOTE_HMI` active.
+> [!IMPORTANT]
+> xDrive 0.8.7 Release 2 requires the latest version of CFW: **[latest CFW](https://github.com/pyr097/cic-plugin-framework/releases/latest)**. `REMOTE_HMI` must be active.
 
 ### Recommended: BMW CIC USB Suite
 
@@ -326,8 +329,8 @@ To remove only xDrive, use **Settings > CFW** in the car. The **Uninstall** tab 
 
 ### By hand, with the ZIP
 
-1. Install CFW first, if the car does not have it yet: follow the steps of
-   [CFW](https://github.com/pyr097/cic-plugin-framework).
+1. Install the **[latest CFW](https://github.com/pyr097/cic-plugin-framework/releases/latest)** first, also if the car has an older one: follow
+   [its steps](https://github.com/pyr097/cic-plugin-framework#readme).
 2. Extract the ZIP of the [latest release](https://github.com/pyr097/cic-xdrive/releases/latest) to the root of a FAT32 USB stick and insert it
    with the CIC running. You can also [build it yourself](#building).
 3. Open **Settings > CFW** and install or update **xDrive**. It replaces the original xDrive, because both use the same app id.
