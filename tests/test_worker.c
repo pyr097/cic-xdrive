@@ -22,6 +22,7 @@ static int has(const char *s)
     return found;
 }
 static volatile int taken;          /* another app has the diagnosis service */
+static volatile int connecting;     /* 1 = the own connection takes its time and then opens, 2 = it is at it */
 static int opened_own,own_mode;
 static int (*go_on)(void);
 static int begin(void *ctx,int own)
@@ -29,6 +30,7 @@ static int begin(void *ctx,int own)
     struct timespec tick={0,20000000};
     (void)ctx;
     opened_own=own || own_mode;
+    if(connecting && opened_own) for(connecting=2;connecting;) nanosleep(&tick,NULL);
     while(taken) { if(!opened_own || !go_on()) return -3; nanosleep(&tick,NULL); }
     return 0;
 }
@@ -100,6 +102,12 @@ static void forget(void)
     pthread_mutex_lock(&text_lock);
     text[0]=0;
     pthread_mutex_unlock(&text_lock);
+}
+/* One speed value of a parked car. */
+static void standing(void)
+{
+    unsigned char parcel[8]={0,0,0,0xe7,0,0,0,0};
+    event(NULL,CICFW_MOD_EV_DATA_UPDATE,231,parcel);
 }
 int main(void)
 {
@@ -177,6 +185,22 @@ int main(void)
     pthread_mutex_lock(&state_lock);
     assert(current.lmv==1 && notice==LMV_NONE && !missed && writes==2);
     pthread_mutex_unlock(&state_lock);
+    /* Cancelled while the connection opens: the command is not sent, however it ends. */
+    passive=1;                          /* the switch reads off, so that an enable needs no question */
+    choose(NULL,FAULTS); nanosleep(&pause,NULL); choose(NULL,0);
+    pthread_mutex_lock(&state_lock); assert(current.lmv==0 && !busy); pthread_mutex_unlock(&state_lock);
+    forget();
+    connecting=1;
+    standing();
+    choose(NULL,TOGGLE);
+    assert(has("Button: enable, xDrive=off speed=0 (" VERSION ")"));
+    while(connecting!=2) nanosleep(&(struct timespec){0,20000000},NULL);
+    choose(NULL,TOGGLE);
+    assert(has("Button: cancel") && !check_on);
+    connecting=0;
+    assert(wait_for("xDrive write not sent: cancelled",0));
+    nanosleep(&(struct timespec){0,300000000},NULL);
+    assert(writes==2 && passive==1 && !check_on && !check_off);
     choose(NULL,LANGUAGE);
     stop(self); /* a change is saved even when leaving at once */
     assert(load_language()==LANG_EN);

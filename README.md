@@ -22,7 +22,7 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.7.
-The current build is **0.8.7 Release 1** (version 0.8.7.1). Compared with the original:
+The current build is **0.8.7 Release 2** (version 0.8.7.2). Compared with the original:
 
 **Look**
 
@@ -42,6 +42,15 @@ The current build is **0.8.7 Release 1** (version 0.8.7.1). Compared with the or
 - **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, also for the new texts of 0.8.4.
 - New **Language** row after Transfer case. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
+
+**New in 0.8.7 Release 2** ([issue 1](https://github.com/pyr097/cic-xdrive/issues/1))
+
+- **A change no longer waits for the app's own readings.** The torque shown on the main page left the shared connection of CFW open for 15 seconds, and
+  the change was refused meanwhile. Now CFW gives the car free at once. This needs CFW 0.12.7 Release 4; with an older one the app waits longer than before.
+- **Cancel always cancels.** A change cancelled while the connection was still opening could be sent a moment later. Now the app asks again right before
+  the command.
+- The CFW log names the version of the app at every press of the switch.
+- First reports of cars that confirm the change: [disabling xDrive](#disabling-xdrive).
 
 **New in 0.8.7 Release 1** (from the original 0.8.6 and 0.8.7)
 
@@ -117,7 +126,7 @@ Before you switch xDrive off, read [disabling xDrive](#disabling-xdrive).
 | Any other | as far as the unit gives it | **no** |
 
 Where switching is not possible, the row reads **Switching: not on this car** and **Disable at startup** reads **not available**.
-The controller found is shown on the **Transfer case** page. **No car has confirmed the disconnect yet.**
+The controller found is shown on the **Transfer case** page. [Two cars](#disabling-xdrive) with the DSC `0F1060` have confirmed the change so far.
 
 ![Main page on a car that cannot be switched](docs/images/no-switch.png)
 
@@ -165,7 +174,12 @@ speed sample, or an active speed lock, defers every write.
 
 ## Disabling xDrive
 
-> **No car has confirmed the disconnect yet.** The requests are the ones of the BMW diagnosis files, but so far no owner has reported a car that drives with two wheels after them. Look at the car on the main page and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
+> **Two cars have confirmed the change so far**, both with DSC `0F1060` and transfer case `0F1480`: a 530d xDrive F11 and a 740d xDrive F01. The DSC took the
+> command and read back off, and later on again. The owner of the F11 also noticed that the front wheels were no longer driven. Nobody has measured it yet, and no car
+> with another controller has confirmed it. Look at the car on the main page and at the CFW log, which keeps the request and the exact answer of the controller, and do not count on the disconnect for a dynamometer or for towing.
+
+> While xDrive is off, the DSC of these two cars stored the fault `480684`. BMW describes it as "emergency controller active or LMV inactive", so it is
+> expected. The app clears it after the change.
 
 > **Before 0.8.5 Release 2 the command never left the CIC.** Expect it to have an effect now. An owner of an E70 whose DSC took the clutch
 > command `31 20 01` reports that the DSC stored the fault `5DE8`, and that the **ABS, DSC, parking brake and brake lights stayed on** until xDrive

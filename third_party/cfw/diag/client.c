@@ -135,6 +135,23 @@ int cicfw_diagc_query(CicFwDiagClient *c, unsigned target, const CicFwDiagStep *
 
 int cicfw_diagc_ready(CicFwDiagClient *c, CicFwDiagReply *out) { return ask(c, 0, 0, 0, 0, 1000u, out); }
 
+int cicfw_diagc_hold(CicFwDiagClient *c, unsigned ms, CicFwDiagReply *out)
+{
+    unsigned char req[CF_WIRE_REQ_MAX], b[CF_WIRE_REP_MAX];
+    const char *path = c->path;
+    int n = build(req, 0, 0, 0, ms, 0, 0);
+    memset(out, 0, sizeof *out);
+    req[3] = 'H';
+    c->path = 0;                /* a service that is not running holds nothing */
+    n = trade(c, req, (unsigned)n, 'R', b, sizeof b);
+    c->path = path;
+    if (n < 0) return -1;
+    out->nrc = b[6];
+    out->size = (unsigned)n - CF_WIRE_REP_HEAD;
+    memcpy(out->bytes, b + CF_WIRE_REP_HEAD, out->size);
+    return b[5] ? -1 : 0;
+}
+
 int cicfw_diagc_identify_all(CicFwDiagClient *c, unsigned target, const unsigned char *req, unsigned size,
                              CicFwDiagIdent *out, unsigned max, unsigned response_ms, unsigned idle_ms)
 {

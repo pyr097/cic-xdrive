@@ -7,7 +7,16 @@ static cicfw_u32 fake_ms;
 cicfw_u32 cicfw_clock_ms(void) { return fake_ms; }
 int cicfw_diag_allowed(const unsigned char *r,unsigned n) { (void)n; return r[0]==0x22; }
 void cicfw_diagc_init(CicFwDiagClient *c) { memset(c,0,sizeof *c); c->sock=-1; }
-void cicfw_diagc_close(CicFwDiagClient *c) { c->sock=-1; }
+static int held,no_hold;
+void cicfw_diagc_close(CicFwDiagClient *c) { c->sock=-1; held=0; }
+static int holds;
+int cicfw_diagc_hold(CicFwDiagClient *c,unsigned ms,CicFwDiagReply *r)
+{
+    memset(r,0,sizeof *r); assert(ms); holds++;
+    if(no_hold) return -1;
+    c->sock=5; held=1;
+    return 0;
+}
 int cicfw_diagc_ready(CicFwDiagClient *c,CicFwDiagReply *r)
 {
     (void)c; memset(r,0,sizeof *r); r->nrc=(unsigned)ready_nrc; memcpy(r->bytes,"note",4); r->size=4;
@@ -21,7 +30,7 @@ int cicfw_diagc_query(CicFwDiagClient *c,unsigned target,const CicFwDiagStep *s,
     r->size=4; memcpy(r->bytes,"\x62",1); memcpy(r->bytes+1,s->bytes+1,2); r->bytes[3]=1;
     return 0;
 }
-static int o_open(void *x,int clear) { (void)x;(void)clear; own_opens++; fake_ms+=100; return own_fail && own_fail-->0?-3:0; }
+static int o_open(void *x,int clear) { (void)x;(void)clear; own_opens++; assert(held!=no_hold); fake_ms+=100; return own_fail && own_fail-->0?-3:0; }
 static int o_query(void *x,unsigned t,const unsigned char *q,unsigned n,unsigned char *r,unsigned *rn,unsigned *nrc,unsigned ms)
 { (void)x;(void)t;(void)q;(void)n;(void)r;(void)rn;(void)nrc;(void)ms; own_queries++; return 0; }
 static int own_closes;
@@ -57,6 +66,9 @@ int main(void)
     own_opens=0; cancel=1; assert(t.open(NULL,1)==-3 && own_opens==1); cancel=own_fail=0;
     xd_link_own(1); own_opens=own_closes=0; assert(!t.open(NULL,0) && own_opens==1);
     t.close(NULL); assert(!own_closes && !t.open(NULL,1) && own_opens==1);   /* kept for the whole change */
-    xd_link_own(0); assert(own_closes==1 && !own_open);
+    assert(held);                                   /* cfwdiagd opens none meanwhile */
+    xd_link_own(0); assert(own_closes==1 && !own_open && !held);
+    own_fail=1; cancel=1; assert(t.open(NULL,1)==-3 && !held); cancel=own_fail=0;
+    no_hold=1; own_opens=holds=0; own_fail=1; assert(!t.open(NULL,1) && own_opens==2 && holds==2); t.close(NULL); /* older CFW */
     return 0;
 }

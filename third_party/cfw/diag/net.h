@@ -30,6 +30,7 @@ typedef int CfSock;
  *          Without steps: open the connection to the car, the reply has a text.
  * Reply:   "CR" 1, result (0 1 2, FF = error), nrc, cached, u32 age_ms, reply bytes.
  *          FF: nrc is the reason (CICFW_DIAGC_*) and the bytes are a text.
+ * Hold:    "CH" 1, 0, 0, u32 ms, u16 0: no session with the car until this connection ends. An older service hangs up.
  * Identify all: "CA" 1 with one step, max_age_ms = idle_ms; its reply is "CA" 1, result (0, FF), count, 0, u32 0,
  *          then {source, size, bytes} per ECU. */
 #define CF_WIRE_REQ_HEAD 13u

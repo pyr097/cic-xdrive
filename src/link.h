@@ -7,6 +7,7 @@
  *
  * open(ctx,1) is always our own; open(ctx,0) is the shared one, or our own after xd_link_own(1).
  * With xd_link_own(1) that connection also stays open between close and the next open, until xd_link_own(0).
+ * While our own one is open or being opened, cfwdiagd is asked to keep none (CFW 0.12.7 Release 4).
  * keep_trying is asked after every failed attempt of our own: 0 ends the wait. */
 void xd_link(BdTransport *t,void (*log)(const char *),int (*keep_trying)(void),const volatile int *closing);
 void xd_link_own(int on);

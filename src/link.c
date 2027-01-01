@@ -6,7 +6,7 @@
 #include <unistd.h>
 
 #ifndef WAIT_MS
-#define WAIT_MS 25000u /* cfwdiagd gives an unused connection back after 15 s */
+#define WAIT_MS 40000u /* a cfwdiagd that knows no hold keeps an unused connection for 15 s, and a try may take 8 */
 #endif
 #define PAUSE_MS 500u
 
@@ -31,6 +31,9 @@ static int open_own(int wait)
     char line[480];
     int rc,tries=0;
     for(;;) {
+        /* Our own readings left cfwdiagd with a connection: it gives that one back until hang_up(). Before every try,
+         * because another app may have started it meanwhile. Without the service, or with an older one, just wait. */
+        if(cicfw_diagc_hold(&shared,120000u,&reply)) cicfw_diagc_close(&shared);
         rc=own.open(own.ctx,1);
         snprintf(text,sizeof text,"%s",own.status?own.status(own.ctx):"");
         ++tries;
@@ -43,6 +46,7 @@ static int open_own(int wait)
         if(!again()) break;
     }
     if(!rc && tries>1) say("Own connection open");
+    if(rc) cicfw_diagc_close(&shared);
     return rc;
 }
 

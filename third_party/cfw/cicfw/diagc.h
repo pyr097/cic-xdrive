@@ -49,6 +49,12 @@ void cicfw_diagc_close(CicFwDiagClient *c);
  * route was found. Not needed before a query, which opens it too. */
 int cicfw_diagc_ready(CicFwDiagClient *c, CicFwDiagReply *out);
 
+/* 0.12.7 Release 4. An app that needs a session of its own (cicfw_moip_open) asks for the car: cfwdiagd closes its
+ * session and opens none until cicfw_diagc_close(c), or for ms (120000 at most). 0 = the car is free for you, -1 = no: an
+ * older cfwdiagd, none running (then nothing is held either), or another app has it. ms = 0 gives it back.
+ * Meanwhile every other request ends with CICFW_DIAGC_OPEN + 3. Keep it short. */
+int cicfw_diagc_hold(CicFwDiagClient *c, unsigned ms, CicFwDiagReply *out);
+
 /* Why a call returned -1, in nrc. bytes/size hold a short text for the log, without terminator. */
 #define CICFW_DIAGC_NO_SERVICE 0u   /* refused, cancelled, or the service cannot be reached */
 #define CICFW_DIAGC_MOST       0x10u /* MOST error: this request only */

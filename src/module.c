@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <sys/stat.h>
 
+#define VERSION "0.8.7.2"           /* and plugin.ini */
 static const CicFwHostV1 *host;
 /* Not "lock": QNX has a function of that name in unistd.h. */
 static pthread_mutex_t state_lock=PTHREAD_MUTEX_INITIALIZER;
@@ -27,7 +28,7 @@ static int from_auto;               /* the pending disable comes from the prefer
 static int forced;                  /* E series: a disable was sent without a confirmation */
 static int confirm_bench,bench_ok;  /* LMV_84 question, and its answer for one write */
 static int attempts;
-static int switching,clearing;      /* the worker is carrying out a change, or a clear by hand */
+static int switching,clearing;      /* the worker is carrying out a change (1 off, 2 on), or a clear by hand */
 static int missed;                  /* scans in a row without a connection */
 static time_t good_time;            /* last scan with one */
 static enum LmvResult notice;
@@ -100,6 +101,16 @@ static int at_rest(void)
     ready=!closing && stopped(time(NULL));
     pthread_mutex_unlock(&state_lock);
     return ready;
+}
+
+/* Asked right before the command: a change that was cancelled while the connection opened is not sent any more. */
+static int may_change(void)
+{
+    int go;
+    pthread_mutex_lock(&state_lock);
+    go=switching==1?check_off:switching==2?check_on:0;
+    pthread_mutex_unlock(&state_lock);
+    return go && at_rest();
 }
 
 /* The 60 s scan runs only while xDrive is disabled or a change is wanted. */
@@ -230,7 +241,7 @@ static int keep_trying(void)
 {
     int go,first=0;
     pthread_mutex_lock(&state_lock);
-    go=!closing && (clearing || (switching && (check_on || check_off)));
+    go=!closing && (clearing || (switching==1 && check_off) || (switching==2 && check_on));
     if(go && !clearing) { first=notice!=LMV_BUSY; notice=LMV_BUSY; }
     pthread_mutex_unlock(&state_lock);
     if(first && host->refresh) host->refresh(host->ctx);
@@ -449,7 +460,7 @@ static void *worker(void *unused)
         if(service) review=current;
         want=service?-1:check_off?0:check_on?1:-1;
         allowed=bench_ok;
-        switching=want>=0;
+        switching=want+1;              /* 1 off, 2 on */
         clearing=service;
         known=current.lmv;
         bench_ok=again=0;
@@ -476,22 +487,22 @@ static void *worker(void *unused)
                 if(want>=0) lmv=no_link(next.unreached);
             } else if(want>=0 && lmv_supported(&next)) {
                 if(next.lmv==want) lmv=LMV_SAME;
-                else if(next.lmv==!want) lmv=lmv_write(&t,record,&next,want,at_rest,&now);
+                else if(next.lmv==!want) lmv=lmv_write(&t,record,&next,want,may_change,&now);
                 else lmv=LMV_FAILED;
                 if(lmv==LMV_OK || lmv==LMV_UNVERIFIED) next.lmv=now;
             } else if(want>=0 && bench_supported(&next)) {
                 if(want==1 || allowed) {
-                    lmv=bench_write(&t,record,&next,want,at_rest,&now);
+                    lmv=bench_write(&t,record,&next,want,may_change,&now);
                     next.lmv=now;
                 }
             } else if(want>=0 && dxc_supported(&next)) {
                 if(e_state==want) lmv=LMV_SAME;
                 else if(want==1 || allowed || !needs_confirmation(&next)) {
-                    lmv=dxc_write(&t,record,&next,want,at_rest,&now);
+                    lmv=dxc_write(&t,record,&next,want,may_change,&now);
                     if(lmv==LMV_OK || now>=0) { e_state=now; next.lmv=now; }
                 }
             } else if(want>=0) lmv=next.dsc_id?LMV_UNSUPPORTED:LMV_FAILED;
-            if(lmv==LMV_STOPPED) record("xDrive write deferred: no recent zero speed");
+            if(lmv==LMV_STOPPED) record(at_rest()?"xDrive write not sent: cancelled":"xDrive write deferred: no recent zero speed");
             if(lmv==LMV_OK && !needs_confirmation(&next)) { int keep=next.lmv; outcome=auto_clear(&t,&next); next.lmv=keep; }
             if(lmv==LMV_OK || lmv==LMV_UNVERIFIED) { xd_link_own(0); torque_sample(&t,&next,"after"); }
             xd_link_own(0);
@@ -561,7 +572,7 @@ static int start(const CicFwHostV1 *h,void **self)
     initialized=busy=0;
     memset(&current,0,sizeof current);
     current.lmv=current.clutch=current.fault_count=current.vtg.faults=-1;
-    record("xDrive Diagnosis 0.8.7.1 LMV write + manual DSC service");
+    record("xDrive Diagnosis " VERSION " LMV write + manual DSC service");
     return pthread_create(&thread,NULL,worker,NULL)?-1:0;
 }
 static void stop(void *p)
@@ -578,7 +589,7 @@ static void stop(void *p)
 static int choose(void *p,int row)
 {
     const char *pressed=NULL;
-    char line[96],at[24];
+    char line[128],at[24];
     int kmh=-1,state=-1;
     (void)p;
     pthread_mutex_lock(&state_lock);
@@ -658,7 +669,7 @@ done:
     state=current.lmv;
     pthread_mutex_unlock(&state_lock);
     if(pressed) {
-        snprintf(line,sizeof line,"Button: %s, xDrive=%s speed=%s",pressed,state==0?"off":state==1?"on":"unknown",speed_text(at,sizeof at,kmh));
+        snprintf(line,sizeof line,"Button: %s, xDrive=%s speed=%s (" VERSION ")",pressed,state==0?"off":state==1?"on":"unknown",speed_text(at,sizeof at,kmh));
         record(line);
     }
     return CICFW_SEL_STAY;

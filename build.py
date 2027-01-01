@@ -27,7 +27,7 @@ def run(tool,args):
         time.sleep(0.3)
     raise SystemExit(f"FAILED: {tool} {' '.join(args)[:400]}\n{r.stdout}{r.stderr}")
 version=re.search(r"^version=(\S+)",(root/"plugin.ini").read_text(encoding="utf-8"),re.M).group(1)
-if f"xDrive Diagnosis {version} " not in (root/"src/module.c").read_text(encoding="utf-8"):
+if f'#define VERSION "{version}"' not in (root/"src/module.c").read_text(encoding="utf-8"):
     raise SystemExit("The version in plugin.ini and the one in src/module.c differ")
 out=root/"out"
 (out/"lv").mkdir(parents=True,exist_ok=True)
