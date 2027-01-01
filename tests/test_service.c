@@ -21,7 +21,7 @@ static int query(void *ctx,unsigned addr,const unsigned char *q,unsigned len,
     if(q[0]==0x14){
         assert(!clears && reads==1 && backups==1 && checks==2 && ms==5000);
         assert(len==(uds?4u:3u));
-        assert(!memcmp(q,uds?BD_REQ_UDS_CLEAR:BD_REQ_KWP_CLEAR,len));
+        assert(len==(uds?4u:3u) && !memcmp(q,"\x14\xff\xff\xff",len));
         clears++;
         r[0]=0x54;*n=1;
         return fail==3?1:0;

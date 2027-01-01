@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <sys/stat.h>
 
-#define VERSION "0.8.7.2"           /* and plugin.ini */
+#define VERSION "0.8.7.3"           /* and plugin.ini */
 static const CicFwHostV1 *host;
 /* Not "lock": QNX has a function of that name in unistd.h. */
 static pthread_mutex_t state_lock=PTHREAD_MUTEX_INITIALIZER;

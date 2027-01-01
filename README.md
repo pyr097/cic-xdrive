@@ -22,7 +22,7 @@ Runs as a native [CFW](https://github.com/pyr097/cic-plugin-framework) app on BM
 ## What's new:
 
 This is a **fork of [josemalm32/cic-xdrive](https://github.com/josemalm32/cic-xdrive)**, based on version 0.8.7.
-The current build is **0.8.7 Release 2** (version 0.8.7.2). Compared with the original:
+The current build is **0.8.7 Release 3** (version 0.8.7.3). Compared with the original:
 
 **Look**
 
@@ -42,6 +42,11 @@ The current build is **0.8.7 Release 2** (version 0.8.7.2). Compared with the or
 - **German, French, Italian, Dutch, Portuguese, Polish and Russian** as well as English and Spanish, also for the new texts of 0.8.4.
 - New **Language** row after Transfer case. On Auto the app follows the CIC, and uses English when the CIC is in any other language.
 - On the confirmation pages the controller goes straight from **Cancel** to the confirm button. It always starts on Cancel.
+
+**New in 0.8.7 Release 3**
+
+- **Clearing the DSC faults on the E series** uses `14 FF FF` now, the request in BMW's own files for these control units. Some refused the earlier
+  `14 FF 00` or did nothing. As in BMW Diagnostics 0.5.2 by josemalm32. The F series was right already.
 
 **New in 0.8.7 Release 2** ([issue 1](https://github.com/pyr097/cic-xdrive/issues/1))
 
@@ -310,7 +315,7 @@ other CIC.
 ## Installation
 
 > [!IMPORTANT]
-> xDrive 0.8.7 Release 2 requires the latest version of CFW: **[latest CFW](https://github.com/pyr097/cic-plugin-framework/releases/latest)**. `REMOTE_HMI` must be active.
+> xDrive 0.8.7 Release 3 requires the latest version of CFW: **[latest CFW](https://github.com/pyr097/cic-plugin-framework/releases/latest)**. `REMOTE_HMI` must be active.
 
 ### Recommended: BMW CIC USB Suite
 
